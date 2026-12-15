@@ -25,7 +25,7 @@ partial class _20261215081754_InitialCreate
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("PayRail.Domain.Accounts.FundingAccount", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.FundingAccount", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -70,7 +70,7 @@ partial class _20261215081754_InitialCreate
                 b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Batches.PayoutBatch", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatch", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -164,7 +164,7 @@ partial class _20261215081754_InitialCreate
                 b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Ingestion.BulkImportChunk", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -213,7 +213,7 @@ partial class _20261215081754_InitialCreate
                 b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Ledger.LedgerEntry", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.LedgerEntry", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -285,7 +285,7 @@ partial class _20261215081754_InitialCreate
                     .HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Payouts.PayoutItem", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutItem", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -470,9 +470,9 @@ partial class _20261215081754_InitialCreate
                 b.ToTable("outbox_messages");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Batches.PayoutBatch", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatch", b =>
             {
-                b.HasOne("PayRail.Domain.Accounts.FundingAccount", null)
+                b.HasOne("PayRail.Domain.Entities.FundingAccount", null)
                     .WithMany()
                     .HasForeignKey("SourceAccountId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -480,9 +480,9 @@ partial class _20261215081754_InitialCreate
                     .HasConstraintName("fk_payout_batches_funding_accounts_source_account_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Ingestion.BulkImportChunk", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
             {
-                b.HasOne("PayRail.Domain.Batches.PayoutBatch", null)
+                b.HasOne("PayRail.Domain.Entities.PayoutBatch", null)
                     .WithMany()
                     .HasForeignKey("BatchId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -490,9 +490,9 @@ partial class _20261215081754_InitialCreate
                     .HasConstraintName("fk_bulk_import_chunks_payout_batches_batch_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Ledger.LedgerEntry", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.LedgerEntry", b =>
             {
-                b.HasOne("PayRail.Domain.Accounts.FundingAccount", null)
+                b.HasOne("PayRail.Domain.Entities.FundingAccount", null)
                     .WithMany()
                     .HasForeignKey("AccountId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -500,9 +500,9 @@ partial class _20261215081754_InitialCreate
                     .HasConstraintName("fk_ledger_entries_funding_accounts_account_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Payouts.PayoutItem", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutItem", b =>
             {
-                b.HasOne("PayRail.Domain.Batches.PayoutBatch", null)
+                b.HasOne("PayRail.Domain.Entities.PayoutBatch", null)
                     .WithMany()
                     .HasForeignKey("BatchId")
                     .OnDelete(DeleteBehavior.Restrict)

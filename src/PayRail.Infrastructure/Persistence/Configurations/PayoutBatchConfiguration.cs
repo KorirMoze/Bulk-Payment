@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using PayRail.Domain.Batches;
+using PayRail.Domain.Entities;
 
 using PayRail.Infrastructure.Persistence.Schema;
 
@@ -26,7 +26,7 @@ internal sealed class PayoutBatchConfiguration : IEntityTypeConfiguration<Payout
         builder.HasIndex(x => new { x.TenantId, x.SourceAccountId, x.CreatedOnUtc });
         builder.HasIndex(x => new { x.Status, x.CreatedOnUtc });
 
-        builder.HasOne<Domain.Accounts.FundingAccount>()
+        builder.HasOne<FundingAccount>()
             .WithMany()
             .HasForeignKey(x => x.SourceAccountId)
             .OnDelete(DeleteBehavior.Restrict);

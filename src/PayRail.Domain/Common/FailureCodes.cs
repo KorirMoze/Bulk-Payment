@@ -1,4 +1,4 @@
-namespace PayRail.Domain.Payouts;
+namespace PayRail.Domain.Common;
 
 /// <summary>Well-known payout failure codes.</summary>
 public static class FailureCodes

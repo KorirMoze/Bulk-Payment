@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PayRail.Application.Queries;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Infrastructure.Persistence.Repositories;
 

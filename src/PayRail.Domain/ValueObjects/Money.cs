@@ -1,6 +1,8 @@
 using System.Globalization;
+using PayRail.Domain.Common;
+using PayRail.Domain.Exceptions;
 
-namespace PayRail.Domain.Common;
+namespace PayRail.Domain.ValueObjects;
 
 /// <summary>
 /// Immutable monetary amount. The amount is always rounded to the currency's minor units

@@ -1,8 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
-using PayRail.Domain.Batches;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Batches;
 

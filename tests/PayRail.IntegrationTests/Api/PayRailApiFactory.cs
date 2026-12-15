@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Api.Middleware;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Accounts;
-using PayRail.Domain.Common;
+using PayRail.Domain.Entities;
+using PayRail.Domain.ValueObjects;
 using PayRail.IntegrationTests.Infrastructure;
 using PayRail.Worker;
 

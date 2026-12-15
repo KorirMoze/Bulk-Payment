@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Batches;
-using PayRail.Domain.Batches;
 using PayRail.Application.Tenancy;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Worker.Services;
 

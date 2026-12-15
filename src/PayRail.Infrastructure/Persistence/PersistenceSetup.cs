@@ -2,15 +2,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Tenancy;
+using PayRail.Application.Tenancy;
 using PayRail.Infrastructure.Persistence.Outbox;
 using PayRail.Infrastructure.Persistence.Repositories;
 using PayRail.Infrastructure.Persistence.Schema;
-using PayRail.Application.Tenancy;
 
 namespace PayRail.Infrastructure.Persistence;
 

@@ -5,7 +5,7 @@ using PayRail.Application.Abstractions.Providers;
 using PayRail.Application.Common;
 using PayRail.Contracts;
 using PayRail.Domain.Common;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Payouts;
 

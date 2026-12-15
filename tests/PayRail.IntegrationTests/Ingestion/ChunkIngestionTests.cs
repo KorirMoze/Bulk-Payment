@@ -1,5 +1,5 @@
 using PayRail.Application.Ingestion;
-using PayRail.Domain.Batches;
+using PayRail.Domain.Enums;
 using PayRail.IntegrationTests.Infrastructure;
 
 namespace PayRail.IntegrationTests.Ingestion;

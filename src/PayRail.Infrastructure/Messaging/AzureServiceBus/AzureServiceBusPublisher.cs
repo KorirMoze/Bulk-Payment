@@ -1,6 +1,4 @@
 using Azure.Messaging.ServiceBus;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Messaging;
 
 namespace PayRail.Infrastructure.Messaging.AzureServiceBus;

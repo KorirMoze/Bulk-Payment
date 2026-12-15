@@ -1,11 +1,3 @@
-using System.Net.Http.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Extensions.Logging;
-using Polly.CircuitBreaker;
-using Polly.Timeout;
-using PayRail.Application.Abstractions.Providers;
-using PayRail.Application.Common;
-
 namespace PayRail.Infrastructure.Providers;
 
 public sealed class HttpProviderOptions

@@ -1,6 +1,10 @@
 using PayRail.Domain.Common;
+using PayRail.Domain.Enums;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.Extensions;
+using PayRail.Domain.ValueObjects;
 
-namespace PayRail.Domain.Payouts;
+namespace PayRail.Domain.Entities;
 
 /// <summary>
 /// One payout line (§3.4). Its own aggregate, referencing its batch by id.

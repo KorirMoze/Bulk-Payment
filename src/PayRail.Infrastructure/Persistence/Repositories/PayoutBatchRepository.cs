@@ -1,8 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Batches;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Infrastructure.Persistence.Repositories;
 

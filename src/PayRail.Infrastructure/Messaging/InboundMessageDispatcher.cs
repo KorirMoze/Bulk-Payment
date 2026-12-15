@@ -4,9 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Payouts;
+using PayRail.Application.Tenancy;
 using PayRail.Contracts;
 using PayRail.Infrastructure.Observability;
-using PayRail.Application.Tenancy;
 
 namespace PayRail.Infrastructure.Messaging;
 

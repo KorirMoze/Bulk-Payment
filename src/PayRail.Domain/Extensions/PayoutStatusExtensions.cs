@@ -1,12 +1,5 @@
-namespace PayRail.Domain.Payouts;
-
-public enum PayoutStatus
-{
-    Pending = 0,
-    Processing = 1,
-    Succeeded = 2,
-    Failed = 3,
-}
+using PayRail.Domain.Enums;
+namespace PayRail.Domain.Extensions;
 
 public static class PayoutStatusExtensions
 {

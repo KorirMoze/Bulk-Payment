@@ -1,6 +1,10 @@
 using PayRail.Domain.Common;
+using PayRail.Domain.Enums;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.Extensions;
+using PayRail.Domain.ValueObjects;
 
-namespace PayRail.Domain.Batches;
+namespace PayRail.Domain.Entities;
 
 /// <summary>
 /// Aggregate root for one uploaded payout file (§3.3). It deliberately has no <c>Items</c> collection:

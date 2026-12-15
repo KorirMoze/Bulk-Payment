@@ -1,4 +1,4 @@
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Queries;
 

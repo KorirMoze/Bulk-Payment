@@ -1,14 +1,5 @@
-namespace PayRail.Domain.Batches;
-
-public enum BatchStatus
-{
-    Uploaded = 0,
-    Ingesting = 1,
-    Processing = 2,
-    Completed = 3,
-    PartiallyFailed = 4,
-    Failed = 5,
-}
+using PayRail.Domain.Enums;
+namespace PayRail.Domain.Extensions;
 
 public static class BatchStatusExtensions
 {

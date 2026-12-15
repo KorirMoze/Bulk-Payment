@@ -1,7 +1,9 @@
-using PayRail.Domain.Accounts;
 using PayRail.Domain.Common;
+using PayRail.Domain.Enums;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.ValueObjects;
 
-namespace PayRail.Domain.Ledger;
+namespace PayRail.Domain.Entities;
 
 /// <summary>
 /// Immutable, append-only audit record (§3.5). Exactly one entry per balance change, written in the same

@@ -1,7 +1,5 @@
-using PayRail.Domain.Batches;
-using PayRail.Domain.Ingestion;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Abstractions.Persistence;
 

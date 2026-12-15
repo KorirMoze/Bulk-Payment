@@ -16,6 +16,20 @@
 
 ## 2. Domain model
 
+`PayRail.Domain` is grouped by kind, so every table-backed entity sits in one folder:
+
+| Folder | Contains |
+| :--- | :--- |
+| `Entities/` | `FundingAccount`, `PayoutBatch`, `PayoutItem`, `LedgerEntry`, `BulkImportChunk` (each maps to one table) |
+| `Enums/` | `BatchStatus`, `PayoutStatus`, `LedgerEntryType` |
+| `Extensions/` | `BatchStatusExtensions`, `PayoutStatusExtensions` (`IsTerminal()`) |
+| `ValueObjects/` | `Money` |
+| `Exceptions/` | `DomainException` |
+| `Common/` | `ITenantOwned`, `CurrencyRegistry`, `DeterministicId`, `FailureCodes` |
+
+`OutboxMessage` and `InboxMessage` are tables too, but they are messaging plumbing, not business entities, so they
+live in `PayRail.Infrastructure/Persistence/Outbox/`.
+
 ```mermaid
 classDiagram
     class FundingAccount {

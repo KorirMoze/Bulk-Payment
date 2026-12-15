@@ -6,7 +6,7 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Contracts;
 using PayRail.Domain.Common;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Reconciliation;
 

@@ -4,12 +4,11 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Storage;
 using PayRail.Application.Common;
 using PayRail.Contracts;
-using PayRail.Domain.Accounts;
-using PayRail.Domain.Batches;
 using PayRail.Domain.Common;
-using PayRail.Domain.Ingestion;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Application.Ingestion;
 

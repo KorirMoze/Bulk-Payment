@@ -2,10 +2,8 @@ using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Contracts;
-using PayRail.Domain.Accounts;
-using PayRail.Domain.Batches;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Tests.Fakes;
 

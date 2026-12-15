@@ -1,4 +1,4 @@
-using PayRail.Domain.Common;
+using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Application.Ingestion;
 

@@ -3,8 +3,8 @@ using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Contracts;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Payouts;
 

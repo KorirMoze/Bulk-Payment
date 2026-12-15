@@ -4,9 +4,9 @@ using System.Text.Json;
 using IdempotentShield.AspNetCore;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Batches;
 using PayRail.Domain.Common;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.ValueObjects;
 using PayRail.IntegrationTests.Infrastructure;
 
 namespace PayRail.IntegrationTests.Api;

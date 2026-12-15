@@ -40,7 +40,7 @@ PayRail.BulkPayoutEngine/
 │   └── ARCHITECTURE.md                       # Architecture, Mermaid diagrams, trade-offs
 ├── src/
 │   ├── PayRail.Contracts/                    # Immutable integration event records & shared primitives
-│   ├── PayRail.Domain/                       # Aggregates, entities, value objects, DomainException
+│   ├── PayRail.Domain/                       # Entities/, Enums/, Extensions/, ValueObjects/, Exceptions/, Common/
 │   ├── PayRail.Application/                  # Handlers, chunk processor, saga consumers, ports
 │   ├── PayRail.Infrastructure/               # EF Core (Npgsql), outbox worker, Redis, broker, provider adapters
 │   ├── PayRail.Api/                          # Web process: controllers, contract DTOs, IdempotentShield, ProblemDetails

@@ -1,6 +1,6 @@
 using PayRail.Application.Abstractions.Handlers;
 using PayRail.Application.Common;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Queries;
 

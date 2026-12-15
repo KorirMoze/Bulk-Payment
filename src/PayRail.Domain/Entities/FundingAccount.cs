@@ -1,6 +1,8 @@
 using PayRail.Domain.Common;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.ValueObjects;
 
-namespace PayRail.Domain.Accounts;
+namespace PayRail.Domain.Entities;
 
 /// <summary>
 /// Aggregate root holding a tenant's disbursement float. Invariants (§3.2):

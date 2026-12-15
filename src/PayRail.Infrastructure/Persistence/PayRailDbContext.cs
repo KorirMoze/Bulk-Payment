@@ -1,10 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PayRail.Application.Abstractions.Tenancy;
-using PayRail.Domain.Accounts;
-using PayRail.Domain.Batches;
-using PayRail.Domain.Ingestion;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
 using PayRail.Infrastructure.Persistence.Outbox;
 
 namespace PayRail.Infrastructure.Persistence;

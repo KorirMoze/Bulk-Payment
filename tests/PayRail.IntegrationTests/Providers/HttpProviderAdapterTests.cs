@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Application.Abstractions.Providers;
-using PayRail.Domain.Common;
+using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Providers;
 
 namespace PayRail.IntegrationTests.Providers;

@@ -5,8 +5,9 @@ using PayRail.Application.Abstractions.Storage;
 using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Common;
 using PayRail.Application.Ingestion;
-using PayRail.Domain.Batches;
 using PayRail.Domain.Common;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Batches.Create;
 

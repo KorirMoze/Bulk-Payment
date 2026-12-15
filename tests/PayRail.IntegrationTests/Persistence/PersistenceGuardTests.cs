@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Accounts;
-using PayRail.Domain.Common;
-using PayRail.Domain.Ledger;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
+using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Persistence;
 using PayRail.IntegrationTests.Infrastructure;
 

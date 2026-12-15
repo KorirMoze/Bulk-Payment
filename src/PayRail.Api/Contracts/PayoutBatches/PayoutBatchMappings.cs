@@ -1,7 +1,7 @@
 using PayRail.Application.Batches.Create;
 using PayRail.Application.Common;
 using PayRail.Application.Queries;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Enums;
 
 namespace PayRail.Api.Contracts.PayoutBatches;
 

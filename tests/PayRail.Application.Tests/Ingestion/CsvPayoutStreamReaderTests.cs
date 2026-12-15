@@ -1,6 +1,6 @@
 using System.Text;
 using PayRail.Application.Ingestion;
-using PayRail.Domain.Common;
+using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Application.Tests.Ingestion;
 

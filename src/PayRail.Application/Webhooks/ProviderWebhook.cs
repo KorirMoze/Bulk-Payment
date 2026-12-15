@@ -6,7 +6,6 @@ using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Common;
 using PayRail.Contracts;
 using PayRail.Domain.Common;
-using PayRail.Domain.Payouts;
 
 namespace PayRail.Application.Webhooks;
 

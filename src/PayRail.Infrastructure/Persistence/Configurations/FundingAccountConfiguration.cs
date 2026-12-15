@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using PayRail.Domain.Accounts;
+using PayRail.Domain.Entities;
 
 using PayRail.Infrastructure.Persistence.Schema;
 

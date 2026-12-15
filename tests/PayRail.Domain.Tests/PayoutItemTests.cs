@@ -1,5 +1,8 @@
 using PayRail.Domain.Common;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Domain.Tests;
 

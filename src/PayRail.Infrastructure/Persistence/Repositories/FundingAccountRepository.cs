@@ -1,9 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Accounts;
-using PayRail.Domain.Ingestion;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
 
 namespace PayRail.Infrastructure.Persistence.Repositories;
 

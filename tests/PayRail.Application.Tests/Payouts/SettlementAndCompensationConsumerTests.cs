@@ -3,10 +3,10 @@ using Microsoft.Extensions.Time.Testing;
 using PayRail.Application.Payouts;
 using PayRail.Application.Tests.Fakes;
 using PayRail.Contracts;
-using PayRail.Domain.Accounts;
 using PayRail.Domain.Common;
-using PayRail.Domain.Ledger;
-using PayRail.Domain.Payouts;
+using PayRail.Domain.Entities;
+using PayRail.Domain.Enums;
+using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Application.Tests.Payouts;
 

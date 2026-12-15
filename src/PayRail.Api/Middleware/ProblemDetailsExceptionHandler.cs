@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Application.Ingestion;
-using PayRail.Domain.Common;
+using PayRail.Domain.Exceptions;
 
 namespace PayRail.Api.Middleware;
 

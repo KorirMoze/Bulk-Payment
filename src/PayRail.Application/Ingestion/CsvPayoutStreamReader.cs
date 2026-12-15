@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using PayRail.Domain.Common;
+using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Application.Ingestion;
 

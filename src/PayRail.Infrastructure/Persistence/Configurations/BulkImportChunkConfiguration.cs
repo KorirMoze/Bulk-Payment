@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using PayRail.Domain.Batches;
-using PayRail.Domain.Ingestion;
+using PayRail.Domain.Entities;
 
 using PayRail.Infrastructure.Persistence.Schema;
 

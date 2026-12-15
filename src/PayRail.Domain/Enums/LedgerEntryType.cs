@@ -1,4 +1,4 @@
-namespace PayRail.Domain.Ledger;
+namespace PayRail.Domain.Enums;
 
 public enum LedgerEntryType
 {

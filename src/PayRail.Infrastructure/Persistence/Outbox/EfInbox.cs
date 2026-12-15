@@ -1,5 +1,4 @@
 using PayRail.Application.Abstractions.Messaging;
-using PayRail.Infrastructure.Messaging;
 
 namespace PayRail.Infrastructure.Persistence.Outbox;
 

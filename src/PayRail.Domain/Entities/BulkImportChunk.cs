@@ -1,6 +1,8 @@
 using PayRail.Domain.Common;
+using PayRail.Domain.Exceptions;
+using PayRail.Domain.ValueObjects;
 
-namespace PayRail.Domain.Ingestion;
+namespace PayRail.Domain.Entities;
 
 /// <summary>
 /// Marker row committed together with a chunk's items (§5.3). Its existence means the chunk is done:

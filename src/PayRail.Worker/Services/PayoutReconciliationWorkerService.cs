@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Reconciliation;
-using PayRail.Infrastructure.Observability;
 using PayRail.Application.Tenancy;
+using PayRail.Infrastructure.Observability;
 
 namespace PayRail.Worker.Services;
 

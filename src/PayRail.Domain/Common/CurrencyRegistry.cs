@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using PayRail.Domain.Exceptions;
 
 namespace PayRail.Domain.Common;
 
