@@ -10,11 +10,14 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
+    <PackageReference Include="Testcontainers.Redis" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\PayRail.Infrastructure\PayRail.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\PayRail.Api\PayRail.Api.csproj" />
   </ItemGroup>
 </Project>

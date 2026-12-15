@@ -26,10 +26,10 @@ public static class ConcurrencyRetry
             {
                 return await action(cancellationToken);
             }
-            catch (ConcurrencyConflictException ex) when (attempt < maxAttempts)
+            catch (ConcurrencyConflictException) when (attempt < maxAttempts)
             {
                 unitOfWork.ClearChanges();
-                logger.LogWarning(ex, "Concurrency conflict in {Operation}; retrying (attempt {Attempt}/{MaxAttempts})", operation, attempt, maxAttempts);
+                logger.LogInformation("Concurrency conflict in {Operation}; retrying (attempt {Attempt}/{MaxAttempts})", operation, attempt, maxAttempts);
                 await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(10, 50) * attempt), cancellationToken);
             }
         }

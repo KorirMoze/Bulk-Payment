@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
@@ -17,7 +19,13 @@ public static class PersistenceSetup
         options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(TenantInterceptor);
+            .AddInterceptors(TenantInterceptor)
+            // Duplicate keys and xmin conflicts are expected control flow: EfUnitOfWork translates them and callers
+            // log at the right level, so EF's own error logs for them are demoted.
+            .ConfigureWarnings(w => w.Log(
+                (CoreEventId.SaveChangesFailed, LogLevel.Debug),
+                (CoreEventId.OptimisticConcurrencyException, LogLevel.Debug),
+                (RelationalEventId.CommandError, LogLevel.Debug)));
     }
 
     public static IServiceCollection AddPayRailPersistence(this IServiceCollection services, string connectionString)
@@ -34,6 +42,7 @@ public static class PersistenceSetup
         services.AddScoped<IBulkImportChunkRepository, BulkImportChunkRepository>();
         services.AddScoped<ILedgerEntryRepository, LedgerEntryRepository>();
         services.AddScoped<IOutbox, EfOutbox>();
+        services.AddScoped<Application.Queries.IPayoutReadRepository, PayoutReadRepository>();
         services.AddScoped<IInbox, EfInbox>();
         return services;
     }

@@ -289,3 +289,73 @@ Pipeline (`Microsoft.Extensions.Http.Resilience`, outermost first):
 | 401/403 (error log), 409, transient after retries, timeouts, resets, open circuit, unparseable 2xx | Unknown |
 
 API tokens are never logged, and recipients are masked (`2547****5104`).
+
+## 8. HTTP edge (§7)
+
+### Endpoints (`/api/v1`, thin Minimal APIs → explicit handlers)
+
+| Method & path | Auth | Idempotency | Handler | Success |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST /payout-batches` (JSON rows, ≤ 10,000) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
+| `POST /payout-batches/upload` (multipart CSV, ≤ 200 MB) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
+| `GET /payout-batches/{id}` | API key | – | `GetPayoutBatchHandler` | batch + item counts by status |
+| `GET /payout-batches/{id}/items?status=&afterLine=&take=` | API key | – | `ListPayoutItemsHandler` | keyset page, masked recipients |
+| `GET /accounts/{id}` | API key | – | `GetFundingAccountHandler` | balances |
+| `POST /webhooks/providers/{providerCode}` | HMAC signature | inbox (provider event id) | `ProviderWebhookHandler` | `200 {outcome}` |
+| `GET /health/live`, `GET /health/ready` | – | – | health checks (PostgreSQL) | `200` |
+
+Both create endpoints render to the same canonical CSV and ingestion path. The batch id is
+`DeterministicId("{tenantId}:batch:{Idempotency-Key}")`, so even if Redis loses its state a retry maps onto the same
+batch (`DuplicateKeyException` → the existing batch is returned). Every attempt writes its own storage key, so a losing
+concurrent attempt can never overwrite the winner's file. Headers are validated on upload (`400` for an unreadable
+header).
+
+### Pipeline order
+
+`UseExceptionHandler` → `CorrelationIdMiddleware` (reads `X-Correlation-Id` or generates a v7 GUID, echoes it,
+log scope, trace tag) → `TenantResolutionMiddleware` (`X-Api-Key`, matched by SHA-256 hash → `ITenantContext`;
+webhooks get system scope) → routing → `WebhookSignatureMiddleware` → `IdempotencyMiddleware` → endpoint.
+
+### ProblemDetails (RFC 9457)
+
+| Status | Cause |
+| :--- | :--- |
+| 400 | `RequestValidationException` (field errors), `InvalidPayoutFileException`, missing `Idempotency-Key` |
+| 401 | missing/unknown API key, invalid webhook signature |
+| 404 | `NotFoundException`: missing aggregate **or another tenant's aggregate** (never 403) |
+| 409 | `ConcurrencyConflictException`; idempotency key in progress |
+| 422 | `DomainException`; idempotency key reused with a different payload |
+| 503 | idempotency store unavailable (fail closed) |
+
+Every problem carries `correlationId` and `instance`.
+
+### `IdempotentShield.AspNetCore` (in-repo)
+
+* **Idempotency** (endpoints marked `.RequireIdempotencyKey()`). Fingerprint = SHA-256 over method, path and body
+  (the body is buffered so the handler can read it). The Redis key is `{prefix}:{tenant}:{path}:{key}`. One Lua script
+  atomically takes the `IN_PROGRESS` lock (with a fencing token) or returns the existing record:
+  * in progress → `409`
+  * completed → replay the stored status, body and `Location`, plus `Idempotent-Replayed: true`
+  * different fingerprint → `422`
+
+  A non-5xx response is stored for 24 h, but only if the token still owns the lock. A 5xx or an exception releases the lock.
+* **Webhooks** (`.RequireWebhookSignature()`): `X-Signature: t={unix},v1={hex HMAC-SHA256(secret, t + "." + body)}`,
+  fixed-time comparison, any configured secret per provider (rotation), at most 5 minutes of skew. Any failure → `401`
+  with no hint about which check failed.
+
+### Webhook handling (§4.3)
+
+The endpoint runs in system scope. It loads the item to learn its tenant and correlation id, then in **one transaction**
+inserts an inbox row (`DeterministicId("webhook:{provider}:{eventId}")`, consumer `ProviderWebhook:{provider}`) and
+stages the succeeded or failed event. No domain methods run there. A duplicate inbox row or an already-staged
+outcome → `200 {"outcome":"Duplicate"}`. An unknown payout → `404` and nothing is committed, so the provider can retry.
+`TODO(decision)`: the canonical payload `{eventId, reference, status, providerReference, errorCode, errorMessage}`
+stands in until provider schemas are confirmed.
+
+### Observability
+
+OpenTelemetry tracing (ASP.NET Core, HttpClient, `PayRail.BulkPayoutEngine` source with consumer spans linked via
+`traceparent`) and metrics (`payrail.outbox.*`, `payrail.messages.consumed`, `payrail.payouts.reconciled`,
+`payrail.items.stuck_processing`, runtime). OTLP export is enabled when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Logs carry
+`CorrelationId`/`TenantId`/`EventId` scopes. Recipients are masked, and secrets and API tokens are never logged. EF Core's own
+error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug because the unit of work handles them.

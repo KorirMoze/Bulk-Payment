@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>PayRail.Api</RootNamespace>
+    <UserSecretsId>payrail-bulk-payout-engine</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PayRail.Application\PayRail.Application.csproj" />
+    <ProjectReference Include="..\PayRail.Infrastructure\PayRail.Infrastructure.csproj" />
+    <ProjectReference Include="..\PayRail.Contracts\PayRail.Contracts.csproj" />
+    <ProjectReference Include="..\IdempotentShield.AspNetCore\IdempotentShield.AspNetCore.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PayRail.IntegrationTests" />
+  </ItemGroup>
+</Project>

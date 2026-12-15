@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>IdempotentShield.AspNetCore</RootNamespace>
+    <Description>Edge idempotency (Redis Lua IN_PROGRESS lock + SHA-256 payload fingerprint + response replay) and HMAC-SHA256 webhook verification for ASP.NET Core.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+</Project>
