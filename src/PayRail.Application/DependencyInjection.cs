@@ -1,5 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using PayRail.Application.Abstractions.Messaging;
+using PayRail.Application.Batches;
 using PayRail.Application.Ingestion;
+using PayRail.Application.Payouts;
+using PayRail.Contracts;
 
 namespace PayRail.Application;
 
@@ -10,6 +14,11 @@ public static class DependencyInjection
     {
         services.AddSingleton<IBulkPayoutStreamReader, CsvPayoutStreamReader>();
         services.AddScoped<BatchIngestionService>();
+        services.AddScoped<BatchFinalizer>();
+
+        services.AddScoped<IIntegrationEventConsumer<PayoutItemRequestedEvent>, PayoutDisbursementConsumer>();
+        services.AddScoped<IIntegrationEventConsumer<PayoutItemSucceededEvent>, PayoutSettlementConsumer>();
+        services.AddScoped<IIntegrationEventConsumer<PayoutItemFailedEvent>, PayoutCompensationConsumer>();
         return services;
     }
 }

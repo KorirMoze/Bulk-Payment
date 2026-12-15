@@ -168,3 +168,84 @@ sequenceDiagram
 * `BatchIngestionWorker` polls `Uploaded`/`Ingesting` batches. A batch stuck in `Ingesting` after a crash is
   ingested again from byte 0.
 * `LocalFileStorage` keeps files on local disk. `TODO(decision)`: use blob storage for multi-instance deployments.
+
+## 5. Outbox, broker and choreography saga (§4, §6)
+
+```mermaid
+sequenceDiagram
+    participant DB as PostgreSQL
+    participant OD as OutboxDispatcherWorker
+    participant MB as Broker (RabbitMQ / ASB)
+    participant D as PayoutDisbursementConsumer
+    participant P as IPayoutProviderAdapter
+    participant S as PayoutSettlementConsumer
+    participant C as PayoutCompensationConsumer
+    OD->>DB: claim rows FOR UPDATE SKIP LOCKED
+    OD->>MB: PayoutItemRequestedEvent
+    MB->>D: deliver
+    D->>DB: Tx A: inbox + MarkProcessing (commit before call)
+    D->>P: DisburseAsync(idempotency key = PayoutItem.Id)
+    alt Settled
+        D->>DB: Tx B: outbox PayoutItemSucceededEvent
+    else TerminalRejection
+        D->>DB: Tx B: outbox PayoutItemFailedEvent
+    else Accepted
+        D->>DB: attach provider ref (webhook will confirm)
+    else Unknown
+        D-->>DB: nothing: stays Processing → reconciliation
+    end
+    MB->>S: PayoutItemSucceededEvent → MarkSucceeded + SettleReservedFunds + DisbursementSettlement
+    MB->>C: PayoutItemFailedEvent → MarkFailed + ReleaseReservedFunds + CompensationCredit
+```
+
+### Integration events (`PayRail.Contracts`)
+
+Every event implements `IIntegrationEvent` and `ITenantScopedEvent` (`EventId`, `CorrelationId`,
+`OccurredOnUtc`, `TenantId`). The wire type (also the routing key / ASB `Subject`) is the class name.
+
+| Event | Staged by | Consumed by | EventId |
+| :--- | :--- | :--- | :--- |
+| `PayoutItemRequestedEvent` | chunk ingestion | `PayoutDisbursementConsumer` | `{batchId}:item:{line}:payout-requested` |
+| `PayoutItemSucceededEvent` | disbursement (Settled), webhook, reconciliation | `PayoutSettlementConsumer` | `{payoutItemId}:succeeded` |
+| `PayoutItemFailedEvent` | disbursement (TerminalRejection), webhook, reconciliation | `PayoutCompensationConsumer` | `{payoutItemId}:failed` |
+
+Because succeeded/failed ids are deterministic per item, the same outcome staged by two sources (e.g. the sync
+response and a webhook) collides on the outbox primary key and becomes a no-op.
+
+### Consumers
+
+* Template (§4.1): inbox row flushed first inside the transaction. A concurrent duplicate blocks on the PK and then
+  gets `23505` → ack. Then load aggregates, apply domain methods, append the ledger entry, stage outbox rows, commit.
+  `ConcurrencyConflictException` → clear and repeat the whole transaction (3 attempts, jittered), then throw so
+  the broker redelivers.
+* **Contradictions are never auto-resolved.** Success reported for a locally `Failed` item, or failure for a
+  `Succeeded` item, logs a critical alert and throws `PayoutStateConflictException`. The message is retried
+  until it is dead-lettered for manual review, and funds are not moved.
+* `BatchFinalizerWorker` counts item statuses per `Processing` batch and calls `Finalize` once every item is
+  terminal. Consumers never touch the batch row.
+
+### Outbox dispatcher
+
+`OutboxDispatcherWorker` → `OutboxDispatcher` (system scope): claims up to `Outbox:BatchSize` (50) rows with
+`FOR UPDATE SKIP LOCKED`, publishes, sets `processed_on_utc` or increments `retry_count` + `last_error`
+(truncated to 2,000 chars). At `retry_count = 10` the row is dead-lettered (critical log +
+`payrail.outbox.dead_lettered` metric) and is no longer claimed. A full batch loops immediately.
+
+### Brokers (`Messaging:Broker`)
+
+| | RabbitMQ (local/test) | Azure Service Bus (production) |
+| :--- | :--- | :--- |
+| Topology | topic exchange `payrail.events`, routing key = event type | topic `payrail-events`, `Subject` = event type |
+| Per consumer | quorum queue `payrail.{Consumer}` (`x-delivery-limit` 10, DLX `payrail.dlx` → `payrail.dead-letter`) | subscription named after the consumer (provisioned by IaC, `sys.Label` filter) |
+| Publish | publisher confirms | `MessageId = EventId` (enable duplicate detection) |
+| Failure | nack + requeue after `RedeliveryDelay` | abandon → `MaxDeliveryCount` → DLQ |
+
+Headers carry `tenant-id` and W3C `traceparent`. `InboundMessageDispatcher` opens a DI scope per message,
+sets the tenant from the event, and adds `CorrelationId`/`EventId`/`TenantId` to the logging scope and the
+consumer span.
+
+### Providers
+
+`ChaosMockProvider` (`Providers:ChaosMock`) uses weighted Settled/Accepted/Rejected/Unknown outcomes. It honors
+the idempotency key (a repeat call returns the original outcome) and secretly pays a configurable share of
+Unknown outcomes, so reconciliation has something to discover.

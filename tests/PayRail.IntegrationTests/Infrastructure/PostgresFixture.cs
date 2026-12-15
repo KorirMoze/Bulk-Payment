@@ -43,8 +43,38 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
 
+        await MigrateAsync(AdminConnectionString);
+    }
+
+    /// <summary>
+    /// Creates a fresh, migrated database. Used by tests that need the global outbox to themselves.
+    /// Returns the app-role connection string.
+    /// </summary>
+    public async Task<string> CreateIsolatedDatabaseAsync()
+    {
+        var name = "payrail_" + Guid.NewGuid().ToString("N")[..12];
+        await using (var connection = new NpgsqlConnection(AdminConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"CREATE DATABASE {name};", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var admin = new NpgsqlConnectionStringBuilder(AdminConnectionString) { Database = name }.ConnectionString;
+        await MigrateAsync(admin);
+        return new NpgsqlConnectionStringBuilder(AppConnectionString) { Database = name }.ConnectionString;
+    }
+
+    public static string ToAdmin(string appConnectionString, string adminConnectionString) =>
+        new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Database = new NpgsqlConnectionStringBuilder(appConnectionString).Database,
+        }.ConnectionString;
+
+    private static async Task MigrateAsync(string connectionString)
+    {
         var options = new DbContextOptionsBuilder<PayRailDbContext>();
-        PersistenceSetup.Configure(options, AdminConnectionString);
+        PersistenceSetup.Configure(options, connectionString);
         var system = new TenantContext();
         system.UseSystemScope();
         await using var db = new PayRailDbContext(options.Options, system);
@@ -54,19 +84,19 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
 
     /// <summary>Builds a root provider with persistence registered against the app role.</summary>
-    public ServiceProvider BuildServices(Action<IServiceCollection>? configure = null)
+    public ServiceProvider BuildServices(Action<IServiceCollection>? configure = null, string? appConnectionString = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
-        services.AddPayRailPersistence(AppConnectionString);
+        services.AddPayRailPersistence(appConnectionString ?? AppConnectionString);
         configure?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 
-    public async Task<T> ScalarAsync<T>(string sql)
+    public async Task<T> ScalarAsync<T>(string sql, string? appConnectionString = null)
     {
-        await using var connection = new NpgsqlConnection(AdminConnectionString);
+        await using var connection = new NpgsqlConnection(appConnectionString is null ? AdminConnectionString : ToAdmin(appConnectionString, AdminConnectionString));
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         return (T)(await command.ExecuteScalarAsync())!;
