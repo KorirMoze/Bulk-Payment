@@ -9,6 +9,7 @@ using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Application.Ingestion;
@@ -68,7 +69,7 @@ public sealed class BatchIngestionService(
                 var fresh = await batches.GetAsync(batchId, ct) ?? throw new InvalidOperationException($"Batch {batchId} disappeared.");
                 if (fresh.Status == BatchStatus.Uploaded)
                 {
-                    fresh.StartIngestion();
+                    PayoutBatchStateService.StartIngestion(fresh);
                     await unitOfWork.SaveChangesAsync(ct);
                 }
             }, cancellationToken);
@@ -173,7 +174,7 @@ public sealed class BatchIngestionService(
             }
 
             var amount = item.Amount;
-            account.ReserveFunds(amount);
+            FundingAccountService.ReserveFunds(account, amount);
             ledger.Add(ledgerFactory.Record(account, LedgerEntryType.ReservationHold, amount, item.Id, $"Hold for batch {batch.Id:N} line {row.LineNumber}", now));
             outbox.Add(new PayoutItemRequestedEvent(
                 DeterministicId.ForPayoutRequested(batch.Id, row.LineNumber),
@@ -228,7 +229,7 @@ public sealed class BatchIngestionService(
 
         // TODO(decision): insufficient funds partway through a file. Default (§10): stop reserving, fail every
         // remaining row with INSUFFICIENT_FUNDS, keep earlier reservations so they dispatch normally.
-        if (insufficient || !account.CanReserve(amount))
+        if (insufficient || !FundingAccountService.CanReserve(account, amount))
         {
             if (!insufficient)
             {
@@ -252,7 +253,7 @@ public sealed class BatchIngestionService(
             }
 
             var totals = await chunks.GetTotalsAsync(batchId, ct);
-            batch.CompleteIngestion(totals.ItemCount, new Money(totals.ReservedAmount, batch.Currency));
+            PayoutBatchStateService.CompleteIngestion(batch, totals.ItemCount, new Money(totals.ReservedAmount, batch.Currency));
             await unitOfWork.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Ingestion complete: {Items} items in {Chunks} chunks, {Reserved} reserved totalling {Total}",

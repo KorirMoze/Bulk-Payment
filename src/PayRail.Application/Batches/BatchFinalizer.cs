@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 
 namespace PayRail.Application.Batches;
 
@@ -33,7 +34,7 @@ public sealed class BatchFinalizer(
                 return false;
             }
 
-            batch.Finalize(succeeded, failed, timeProvider.GetUtcNow().UtcDateTime);
+            PayoutBatchStateService.Finalize(batch, succeeded, failed, timeProvider.GetUtcNow().UtcDateTime);
             await unitOfWork.SaveChangesAsync(ct);
             unitOfWork.ClearChanges();
             logger.LogInformation("Batch {BatchId} finalized as {Status}: {Succeeded} succeeded, {Failed} failed", batchId, batch.Status, succeeded, failed);

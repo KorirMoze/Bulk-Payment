@@ -5,6 +5,7 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Contracts;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 
 namespace PayRail.Application.Payouts;
 
@@ -58,8 +59,8 @@ public sealed class PayoutCompensationConsumer(
             ?? throw new InvalidOperationException($"Funding account {item.AccountId} does not exist.");
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        item.MarkFailed(e.FailureCode, e.FailureReason, now);
-        account.ReleaseReservedFunds(item.Amount);
+        PayoutItemStateService.MarkFailed(item, e.FailureCode, e.FailureReason, now);
+        FundingAccountService.ReleaseReservedFunds(account, item.Amount);
         ledger.Add(ledgerFactory.Record(account, LedgerEntryType.CompensationCredit, item.Amount, item.Id, $"Released: {e.FailureCode}", now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

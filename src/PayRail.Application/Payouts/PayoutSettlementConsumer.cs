@@ -5,6 +5,7 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Contracts;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 
 namespace PayRail.Application.Payouts;
 
@@ -62,8 +63,8 @@ public sealed class PayoutSettlementConsumer(
             ?? throw new InvalidOperationException($"Funding account {item.AccountId} does not exist.");
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        item.MarkSucceeded(e.ProviderReference, now);
-        account.SettleReservedFunds(item.Amount);
+        PayoutItemStateService.MarkSucceeded(item, e.ProviderReference, now);
+        FundingAccountService.SettleReservedFunds(account, item.Amount);
         ledger.Add(ledgerFactory.Record(account, LedgerEntryType.DisbursementSettlement, item.Amount, item.Id, $"Settled ref {e.ProviderReference}", now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -7,6 +7,7 @@ using PayRail.Contracts;
 using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 
@@ -128,7 +129,7 @@ public sealed class PayoutDisbursementConsumerTests
     [Fact]
     public async Task Item_not_pending_is_not_dispatched()
     {
-        _item.MarkFailed(FailureCodes.InvalidRow, "bad", Now.UtcDateTime);
+        PayoutItemStateService.MarkFailed(_item, FailureCodes.InvalidRow, "bad", Now.UtcDateTime);
 
         await Consumer().ConsumeAsync(_event, Ct);
 

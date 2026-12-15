@@ -3,6 +3,7 @@ using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Contracts;
 using PayRail.Domain.Common;
+using PayRail.Domain.Services;
 using PayRail.IntegrationTests.Infrastructure;
 using PayRail.IntegrationTests.Ingestion;
 
@@ -23,7 +24,7 @@ public sealed class ConcurrentCompensationTests(PostgresFixture postgres)
         await using (var scope = harness.Services.CreateTenantScope(tenantId))
         {
             var item = (await scope.ServiceProvider.GetRequiredService<IPayoutItemRepository>().GetAsync(itemId, Ct))!;
-            item.MarkProcessing(DateTime.UtcNow);
+            PayoutItemStateService.MarkProcessing(item, DateTime.UtcNow);
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         }
 
@@ -53,7 +54,7 @@ public sealed class ConcurrentCompensationTests(PostgresFixture postgres)
         {
             foreach (var id in itemIds)
             {
-                (await scope.ServiceProvider.GetRequiredService<IPayoutItemRepository>().GetAsync(id, Ct))!.MarkProcessing(DateTime.UtcNow);
+                PayoutItemStateService.MarkProcessing((await scope.ServiceProvider.GetRequiredService<IPayoutItemRepository>().GetAsync(id, Ct))!, DateTime.UtcNow);
             }
 
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);

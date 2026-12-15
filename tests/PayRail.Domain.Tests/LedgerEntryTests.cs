@@ -1,6 +1,7 @@
 using PayRail.Domain.Common;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 
@@ -15,7 +16,7 @@ public sealed class LedgerEntryTests
         var itemId = Guid.NewGuid();
         var amount = new Money(120m, "KES");
 
-        account.ReserveFunds(amount);
+        FundingAccountService.ReserveFunds(account, amount);
         var entry = new LedgerEntryFactory().Record(account, LedgerEntryType.ReservationHold, amount, itemId, "hold", DateTime.UtcNow);
 
         Assert.Equal(380m, entry.AvailableBalanceAfter);

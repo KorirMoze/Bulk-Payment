@@ -6,6 +6,7 @@ using PayRail.Contracts;
 using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 
@@ -23,9 +24,9 @@ public sealed class SettlementAndCompensationConsumerTests
     {
         var tenantId = Guid.NewGuid();
         _account = new FundingAccountFactory().Open(Guid.NewGuid(), tenantId, new Money(1_000m, "KES"));
-        _account.ReserveFunds(new Money(200m, "KES"));
+        FundingAccountService.ReserveFunds(_account, new Money(200m, "KES"));
         _item = new PayoutItemFactory().CreatePending(tenantId, Guid.NewGuid(), _account.Id, 1, "254712345104", new Money(200m, "KES"), null, Now.UtcDateTime);
-        _item.MarkProcessing(Now.UtcDateTime);
+        PayoutItemStateService.MarkProcessing(_item, Now.UtcDateTime);
         _store.Accounts[_account.Id] = _account;
         _store.Items[_item.Id] = _item;
     }

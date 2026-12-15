@@ -1,7 +1,5 @@
 using PayRail.Domain.Common;
 using PayRail.Domain.Enums;
-using PayRail.Domain.Exceptions;
-using PayRail.Domain.Extensions;
 using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Domain.Entities;
@@ -12,8 +10,9 @@ namespace PayRail.Domain.Entities;
 /// Pending → Processing → Succeeded | Failed
 /// Pending → Failed (rejected before dispatch)
 /// </code>
-/// An unclear provider outcome leaves the item in <see cref="PayoutStatus.Processing"/> for reconciliation.
-/// Created only by <c>PayoutItemFactory</c> (PayRail.Infrastructure/Factories).
+/// Created by <c>PayoutItemFactory</c> (PayRail.Infrastructure/Factories); status changes only through
+/// <see cref="Services.PayoutItemStateService"/>. An unclear provider outcome leaves the item in
+/// <see cref="PayoutStatus.Processing"/> for reconciliation.
 /// </summary>
 public sealed class PayoutItem : ITenantOwned
 {
@@ -54,11 +53,11 @@ public sealed class PayoutItem : ITenantOwned
 
     public string? ExternalReference { get; internal set; }
 
-    public string? ProviderReference { get; private set; }
+    public string? ProviderReference { get; internal set; }
 
-    public string? FailureCode { get; private set; }
+    public string? FailureCode { get; internal set; }
 
-    public string? FailureReason { get; private set; }
+    public string? FailureReason { get; internal set; }
 
     public PayoutStatus Status { get; internal set; }
 
@@ -67,78 +66,4 @@ public sealed class PayoutItem : ITenantOwned
     public DateTime UpdatedOnUtc { get; internal set; }
 
     public uint Version { get; private set; }
-
-    /// <summary>Pending → Processing, committed before the provider is called.</summary>
-    public void MarkProcessing(DateTime at)
-    {
-        EnsureNotTerminal(nameof(PayoutStatus.Processing));
-        if (Status != PayoutStatus.Pending)
-        {
-            throw new DomainException($"Invalid payout transition {Status} → {PayoutStatus.Processing}.");
-        }
-
-        Status = PayoutStatus.Processing;
-        UpdatedOnUtc = at;
-    }
-
-    /// <summary>Records the provider's reference for an accepted (asynchronously settled) payout.</summary>
-    public void AttachProviderReference(string providerReference, DateTime at)
-    {
-        if (Status != PayoutStatus.Processing)
-        {
-            throw new DomainException($"A provider reference can only be attached while Processing (was {Status}).");
-        }
-
-        if (string.IsNullOrWhiteSpace(providerReference))
-        {
-            throw new DomainException("Provider reference is required.");
-        }
-
-        ProviderReference = providerReference;
-        UpdatedOnUtc = at;
-    }
-
-    /// <summary>Processing → Succeeded once settlement is confirmed.</summary>
-    public void MarkSucceeded(string providerReference, DateTime at)
-    {
-        EnsureNotTerminal(nameof(PayoutStatus.Succeeded));
-        if (Status != PayoutStatus.Processing)
-        {
-            throw new DomainException($"Invalid payout transition {Status} → {PayoutStatus.Succeeded}.");
-        }
-
-        if (string.IsNullOrWhiteSpace(providerReference))
-        {
-            throw new DomainException("Provider reference is required to mark a payout succeeded.");
-        }
-
-        ProviderReference = providerReference;
-        Status = PayoutStatus.Succeeded;
-        UpdatedOnUtc = at;
-    }
-
-    /// <summary>Processing → Failed (terminal provider rejection) or Pending → Failed (validation).</summary>
-    public void MarkFailed(string code, string reason, DateTime at)
-    {
-        EnsureNotTerminal(nameof(PayoutStatus.Failed));
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            throw new DomainException("Failure code is required.");
-        }
-
-        FailureCode = code.Trim();
-        FailureReason = Truncate(string.IsNullOrWhiteSpace(reason) ? code : reason.Trim(), MaxFailureReasonLength);
-        Status = PayoutStatus.Failed;
-        UpdatedOnUtc = at;
-    }
-
-    private void EnsureNotTerminal(string target)
-    {
-        if (Status.IsTerminal())
-        {
-            throw new DomainException($"Invalid payout transition {Status} → {target}: {Status} is terminal.");
-        }
-    }
-
-    private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 }

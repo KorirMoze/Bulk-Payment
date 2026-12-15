@@ -1,6 +1,7 @@
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 
@@ -16,8 +17,8 @@ public sealed class PayoutBatchTests
     private static PayoutBatch ProcessingBatch(int expected)
     {
         var batch = NewBatch();
-        batch.StartIngestion();
-        batch.CompleteIngestion(expected, new Money(1_000m, "KES"));
+        PayoutBatchStateService.StartIngestion(batch);
+        PayoutBatchStateService.CompleteIngestion(batch, expected, new Money(1_000m, "KES"));
         return batch;
     }
 
@@ -27,15 +28,15 @@ public sealed class PayoutBatchTests
         var batch = NewBatch();
         Assert.Equal(BatchStatus.Uploaded, batch.Status);
 
-        batch.StartIngestion();
+        PayoutBatchStateService.StartIngestion(batch);
         Assert.Equal(BatchStatus.Ingesting, batch.Status);
 
-        batch.CompleteIngestion(3, new Money(300m, "KES"));
+        PayoutBatchStateService.CompleteIngestion(batch, 3, new Money(300m, "KES"));
         Assert.Equal(BatchStatus.Processing, batch.Status);
         Assert.Equal(3, batch.ExpectedItemCount);
         Assert.Equal(300m, batch.TotalAmount);
 
-        batch.Finalize(3, 0, Now.AddHours(1));
+        PayoutBatchStateService.Finalize(batch, 3, 0, Now.AddHours(1));
         Assert.Equal(BatchStatus.Completed, batch.Status);
         Assert.Equal(Now.AddHours(1), batch.CompletedOnUtc);
     }
@@ -48,7 +49,7 @@ public sealed class PayoutBatchTests
     {
         var batch = ProcessingBatch(5);
 
-        batch.Finalize(succeeded, failed, Now);
+        PayoutBatchStateService.Finalize(batch, succeeded, failed, Now);
 
         Assert.Equal(expected, batch.Status);
     }
@@ -58,7 +59,7 @@ public sealed class PayoutBatchTests
     {
         var batch = ProcessingBatch(5);
 
-        Assert.Throws<DomainException>(() => batch.Finalize(2, 2, Now));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.Finalize(batch, 2, 2, Now));
         Assert.Equal(BatchStatus.Processing, batch.Status);
     }
 
@@ -67,7 +68,7 @@ public sealed class PayoutBatchTests
     {
         var batch = ProcessingBatch(0);
 
-        batch.Finalize(0, 0, Now);
+        PayoutBatchStateService.Finalize(batch, 0, 0, Now);
 
         Assert.Equal(BatchStatus.Completed, batch.Status);
     }
@@ -77,12 +78,12 @@ public sealed class PayoutBatchTests
     {
         var batch = NewBatch();
 
-        Assert.Throws<DomainException>(() => batch.CompleteIngestion(1, new Money(1m, "KES")));
-        Assert.Throws<DomainException>(() => batch.Finalize(0, 0, Now));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.CompleteIngestion(batch, 1, new Money(1m, "KES")));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.Finalize(batch, 0, 0, Now));
 
-        batch.StartIngestion();
-        Assert.Throws<DomainException>(() => batch.StartIngestion());
-        Assert.Throws<DomainException>(() => batch.Finalize(0, 0, Now));
+        PayoutBatchStateService.StartIngestion(batch);
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.StartIngestion(batch));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.Finalize(batch, 0, 0, Now));
     }
 
     [Theory]
@@ -92,11 +93,11 @@ public sealed class PayoutBatchTests
     public void Any_transition_from_terminal_state_throws(int succeeded, int failed)
     {
         var batch = ProcessingBatch(succeeded + failed);
-        batch.Finalize(succeeded, failed, Now);
+        PayoutBatchStateService.Finalize(batch, succeeded, failed, Now);
 
-        Assert.Throws<DomainException>(() => batch.StartIngestion());
-        Assert.Throws<DomainException>(() => batch.CompleteIngestion(1, new Money(1m, "KES")));
-        Assert.Throws<DomainException>(() => batch.Finalize(succeeded, failed, Now));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.StartIngestion(batch));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.CompleteIngestion(batch, 1, new Money(1m, "KES")));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.Finalize(batch, succeeded, failed, Now));
     }
 
     [Fact]
@@ -109,9 +110,9 @@ public sealed class PayoutBatchTests
     public void Complete_ingestion_rejects_currency_mismatch()
     {
         var batch = NewBatch();
-        batch.StartIngestion();
+        PayoutBatchStateService.StartIngestion(batch);
 
-        Assert.Throws<DomainException>(() => batch.CompleteIngestion(1, new Money(1m, "USD")));
+        Assert.Throws<DomainException>(() => PayoutBatchStateService.CompleteIngestion(batch, 1, new Money(1m, "USD")));
     }
 
     [Theory]

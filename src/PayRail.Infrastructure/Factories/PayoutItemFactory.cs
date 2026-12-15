@@ -3,6 +3,7 @@ using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Infrastructure.Factories;
@@ -47,7 +48,7 @@ public sealed class PayoutItemFactory : IPayoutItemFactory
         var item = Build(tenantId, batchId, accountId, lineNumber, recipientIdentifier?.Trim() ?? string.Empty, amount, externalReference, createdOnUtc);
 
         // Pending → Failed through the entity, so the failure-code rules live in one place.
-        item.MarkFailed(failureCode, failureReason, createdOnUtc);
+        PayoutItemStateService.MarkFailed(item, failureCode, failureReason, createdOnUtc);
         return item;
     }
 

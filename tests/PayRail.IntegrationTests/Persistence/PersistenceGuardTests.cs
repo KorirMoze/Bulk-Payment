@@ -4,6 +4,7 @@ using Npgsql;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 using PayRail.Infrastructure.Persistence;
@@ -77,7 +78,7 @@ public sealed class PersistenceGuardTests(PostgresFixture postgres)
         {
             var account = (await scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>().GetAsync(accountId, Ct))!;
             var amount = new Money(10m, "KES");
-            account.ReserveFunds(amount);
+            FundingAccountService.ReserveFunds(account, amount);
             scope.ServiceProvider.GetRequiredService<ILedgerEntryRepository>()
                 .Add(new LedgerEntryFactory().Record(account, LedgerEntryType.ReservationHold, amount, Guid.NewGuid(), "hold", DateTime.UtcNow));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
@@ -112,10 +113,10 @@ public sealed class PersistenceGuardTests(PostgresFixture postgres)
         var a1 = (await first.ServiceProvider.GetRequiredService<IFundingAccountRepository>().GetAsync(accountId, Ct))!;
         var a2 = (await second.ServiceProvider.GetRequiredService<IFundingAccountRepository>().GetAsync(accountId, Ct))!;
 
-        a1.ReserveFunds(new Money(10m, "KES"));
+        FundingAccountService.ReserveFunds(a1, new Money(10m, "KES"));
         await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
 
-        a2.ReserveFunds(new Money(20m, "KES"));
+        FundingAccountService.ReserveFunds(a2, new Money(20m, "KES"));
         await Assert.ThrowsAsync<ConcurrencyConflictException>(() => second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
         Assert.Equal(990m, await postgres.ScalarAsync<decimal>($"SELECT available_balance FROM funding_accounts WHERE id = '{accountId}'"));
     }

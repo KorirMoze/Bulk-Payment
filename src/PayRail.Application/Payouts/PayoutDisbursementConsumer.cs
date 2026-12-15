@@ -6,6 +6,7 @@ using PayRail.Application.Common;
 using PayRail.Contracts;
 using PayRail.Domain.Common;
 using PayRail.Domain.Enums;
+using PayRail.Domain.Services;
 
 namespace PayRail.Application.Payouts;
 
@@ -68,7 +69,7 @@ public sealed class PayoutDisbursementConsumer(
             return null;
         }
 
-        item.MarkProcessing(timeProvider.GetUtcNow().UtcDateTime);
+        PayoutItemStateService.MarkProcessing(item, timeProvider.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         unitOfWork.ClearChanges();
@@ -120,7 +121,7 @@ public sealed class PayoutDisbursementConsumer(
                     var item = await items.GetAsync(request.PayoutItemId, cancellationToken);
                     if (item is { Status: PayoutStatus.Processing })
                     {
-                        item.AttachProviderReference(reference, now);
+                        PayoutItemStateService.AttachProviderReference(item, reference, now);
                         await unitOfWork.SaveChangesAsync(cancellationToken);
                     }
 

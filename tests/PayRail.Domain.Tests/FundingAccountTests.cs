@@ -1,5 +1,6 @@
 using PayRail.Domain.Entities;
 using PayRail.Domain.Exceptions;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 
@@ -17,7 +18,7 @@ public sealed class FundingAccountTests
     {
         var account = NewAccount();
 
-        account.ReserveFunds(Kes(250.50m));
+        FundingAccountService.ReserveFunds(account, Kes(250.50m));
 
         Assert.Equal(749.50m, account.AvailableBalance);
         Assert.Equal(250.50m, account.ReservedBalance);
@@ -28,7 +29,7 @@ public sealed class FundingAccountTests
     {
         var account = NewAccount(100m);
 
-        Assert.Throws<DomainException>(() => account.ReserveFunds(Kes(100.01m)));
+        Assert.Throws<DomainException>(() => FundingAccountService.ReserveFunds(account, Kes(100.01m)));
         Assert.Equal(100m, account.AvailableBalance);
         Assert.Equal(0m, account.ReservedBalance);
     }
@@ -38,19 +39,19 @@ public sealed class FundingAccountTests
     {
         var account = NewAccount(100m);
 
-        account.ReserveFunds(Kes(100m));
+        FundingAccountService.ReserveFunds(account, Kes(100m));
 
         Assert.Equal(0m, account.AvailableBalance);
-        Assert.False(account.CanReserve(Kes(0.01m)));
+        Assert.False(FundingAccountService.CanReserve(account, Kes(0.01m)));
     }
 
     [Fact]
     public void Settle_decreases_reserved_only()
     {
         var account = NewAccount();
-        account.ReserveFunds(Kes(300m));
+        FundingAccountService.ReserveFunds(account, Kes(300m));
 
-        account.SettleReservedFunds(Kes(200m));
+        FundingAccountService.SettleReservedFunds(account, Kes(200m));
 
         Assert.Equal(700m, account.AvailableBalance);
         Assert.Equal(100m, account.ReservedBalance);
@@ -60,9 +61,9 @@ public sealed class FundingAccountTests
     public void Release_moves_reserved_back_to_available()
     {
         var account = NewAccount();
-        account.ReserveFunds(Kes(300m));
+        FundingAccountService.ReserveFunds(account, Kes(300m));
 
-        account.ReleaseReservedFunds(Kes(300m));
+        FundingAccountService.ReleaseReservedFunds(account, Kes(300m));
 
         Assert.Equal(1_000m, account.AvailableBalance);
         Assert.Equal(0m, account.ReservedBalance);
@@ -72,10 +73,10 @@ public sealed class FundingAccountTests
     public void Settle_or_release_more_than_reserved_throws()
     {
         var account = NewAccount();
-        account.ReserveFunds(Kes(50m));
+        FundingAccountService.ReserveFunds(account, Kes(50m));
 
-        Assert.Throws<DomainException>(() => account.SettleReservedFunds(Kes(50.01m)));
-        Assert.Throws<DomainException>(() => account.ReleaseReservedFunds(Kes(51m)));
+        Assert.Throws<DomainException>(() => FundingAccountService.SettleReservedFunds(account, Kes(50.01m)));
+        Assert.Throws<DomainException>(() => FundingAccountService.ReleaseReservedFunds(account, Kes(51m)));
         Assert.Equal(50m, account.ReservedBalance);
     }
 
@@ -85,9 +86,9 @@ public sealed class FundingAccountTests
         var account = NewAccount();
         var usd = new Money(1m, "USD");
 
-        Assert.Throws<DomainException>(() => account.ReserveFunds(usd));
-        Assert.Throws<DomainException>(() => account.SettleReservedFunds(usd));
-        Assert.Throws<DomainException>(() => account.ReleaseReservedFunds(usd));
+        Assert.Throws<DomainException>(() => FundingAccountService.ReserveFunds(account, usd));
+        Assert.Throws<DomainException>(() => FundingAccountService.SettleReservedFunds(account, usd));
+        Assert.Throws<DomainException>(() => FundingAccountService.ReleaseReservedFunds(account, usd));
     }
 
     [Theory]
@@ -97,11 +98,11 @@ public sealed class FundingAccountTests
     public void Zero_and_negative_amounts_throw(decimal amount)
     {
         var account = NewAccount();
-        account.ReserveFunds(Kes(10m));
+        FundingAccountService.ReserveFunds(account, Kes(10m));
 
-        Assert.Throws<DomainException>(() => account.ReserveFunds(Kes(amount)));
-        Assert.Throws<DomainException>(() => account.SettleReservedFunds(Kes(amount)));
-        Assert.Throws<DomainException>(() => account.ReleaseReservedFunds(Kes(amount)));
+        Assert.Throws<DomainException>(() => FundingAccountService.ReserveFunds(account, Kes(amount)));
+        Assert.Throws<DomainException>(() => FundingAccountService.SettleReservedFunds(account, Kes(amount)));
+        Assert.Throws<DomainException>(() => FundingAccountService.ReleaseReservedFunds(account, Kes(amount)));
     }
 
     [Fact]

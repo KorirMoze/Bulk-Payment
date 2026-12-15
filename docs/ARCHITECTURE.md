@@ -27,8 +27,23 @@
 | `Exceptions/` | `DomainException` |
 | `Common/` | `ITenantOwned`, `CurrencyRegistry`, `DeterministicId`, `FailureCodes` |
 
-Entities are only the class: properties plus their state-change methods (`ReserveFunds`, `MarkSucceeded`,
-`Finalize`, …). They have `internal` constructors and never create themselves. Creation goes through factories:
+Entities are only the class: properties, no behavior. Their constructors and setters are `internal`.
+
+**State changes go through domain services** in `PayRail.Domain/Services/`. These are plain static classes, so they need
+no DI. The diagram below shows each entity's operations; the code lives in these services:
+
+| Service | Methods | Rules it guards |
+| :--- | :--- | :--- |
+| `FundingAccountService` | `ReserveFunds`, `SettleReservedFunds`, `ReleaseReservedFunds`, `CanReserve` | Positive amount, same currency, no balance below zero |
+| `PayoutItemStateService` | `MarkProcessing`, `MarkSucceeded`, `MarkFailed`, `AttachProviderReference` | Allowed transitions; nothing leaves `Succeeded`/`Failed` |
+| `PayoutBatchStateService` | `StartIngestion`, `CompleteIngestion`, `Finalize` | Allowed transitions; finalize only when every item is done |
+
+```csharp
+PayoutItemStateService.MarkFailed(item, e.FailureCode, e.FailureReason, now);
+FundingAccountService.ReleaseReservedFunds(account, item.Amount);
+```
+
+**Creation goes through factories:**
 
 | Interface (`Application/Abstractions/Factories/`) | Implementation (`Infrastructure/Factories/`) | Methods |
 | :--- | :--- | :--- |

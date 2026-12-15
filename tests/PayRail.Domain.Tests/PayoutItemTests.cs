@@ -2,6 +2,7 @@ using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
+using PayRail.Domain.Services;
 using PayRail.Domain.ValueObjects;
 using PayRail.Infrastructure.Factories;
 
@@ -18,7 +19,7 @@ public sealed class PayoutItemTests
     private static PayoutItem Processing()
     {
         var item = Pending();
-        item.MarkProcessing(Now);
+        PayoutItemStateService.MarkProcessing(item, Now);
         return item;
     }
 
@@ -32,10 +33,10 @@ public sealed class PayoutItemTests
     public void Pending_to_processing_to_succeeded()
     {
         var item = Pending();
-        item.MarkProcessing(Now.AddMinutes(1));
+        PayoutItemStateService.MarkProcessing(item, Now.AddMinutes(1));
         Assert.Equal(PayoutStatus.Processing, item.Status);
 
-        item.MarkSucceeded("MPESA-123", Now.AddMinutes(2));
+        PayoutItemStateService.MarkSucceeded(item, "MPESA-123", Now.AddMinutes(2));
         Assert.Equal(PayoutStatus.Succeeded, item.Status);
         Assert.Equal("MPESA-123", item.ProviderReference);
         Assert.Equal(Now.AddMinutes(2), item.UpdatedOnUtc);
@@ -46,7 +47,7 @@ public sealed class PayoutItemTests
     {
         var item = Processing();
 
-        item.MarkFailed("INVALID_RECIPIENT", "Unknown MSISDN", Now);
+        PayoutItemStateService.MarkFailed(item, "INVALID_RECIPIENT", "Unknown MSISDN", Now);
 
         Assert.Equal(PayoutStatus.Failed, item.Status);
         Assert.Equal("INVALID_RECIPIENT", item.FailureCode);
@@ -58,7 +59,7 @@ public sealed class PayoutItemTests
     {
         var item = Pending();
 
-        item.MarkFailed(FailureCodes.InvalidRow, "bad", Now);
+        PayoutItemStateService.MarkFailed(item, FailureCodes.InvalidRow, "bad", Now);
 
         Assert.Equal(PayoutStatus.Failed, item.Status);
     }
@@ -77,7 +78,7 @@ public sealed class PayoutItemTests
     {
         var item = Pending();
 
-        Assert.Throws<DomainException>(() => item.MarkSucceeded("X", Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkSucceeded(item, "X", Now));
         Assert.Equal(PayoutStatus.Pending, item.Status);
     }
 
@@ -85,22 +86,22 @@ public sealed class PayoutItemTests
     public void Transitions_out_of_succeeded_are_forbidden()
     {
         var item = Processing();
-        item.MarkSucceeded("X", Now);
+        PayoutItemStateService.MarkSucceeded(item, "X", Now);
 
-        Assert.Throws<DomainException>(() => item.MarkFailed("C", "R", Now));
-        Assert.Throws<DomainException>(() => item.MarkProcessing(Now));
-        Assert.Throws<DomainException>(() => item.MarkSucceeded("Y", Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkFailed(item, "C", "R", Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkProcessing(item, Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkSucceeded(item, "Y", Now));
     }
 
     [Fact]
     public void Transitions_out_of_failed_are_forbidden()
     {
         var item = Processing();
-        item.MarkFailed("C", "R", Now);
+        PayoutItemStateService.MarkFailed(item, "C", "R", Now);
 
-        Assert.Throws<DomainException>(() => item.MarkSucceeded("X", Now));
-        Assert.Throws<DomainException>(() => item.MarkProcessing(Now));
-        Assert.Throws<DomainException>(() => item.MarkFailed("C", "R", Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkSucceeded(item, "X", Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkProcessing(item, Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkFailed(item, "C", "R", Now));
     }
 
     [Fact]
@@ -108,7 +109,7 @@ public sealed class PayoutItemTests
     {
         var item = Processing();
 
-        Assert.Throws<DomainException>(() => item.MarkProcessing(Now));
+        Assert.Throws<DomainException>(() => PayoutItemStateService.MarkProcessing(item, Now));
     }
 
     [Fact]
@@ -123,7 +124,7 @@ public sealed class PayoutItemTests
     {
         var item = Pending();
 
-        item.MarkFailed("C", new string('x', 2_000), Now);
+        PayoutItemStateService.MarkFailed(item, "C", new string('x', 2_000), Now);
 
         Assert.Equal(PayoutItem.MaxFailureReasonLength, item.FailureReason!.Length);
     }
