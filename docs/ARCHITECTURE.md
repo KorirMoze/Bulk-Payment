@@ -353,6 +353,29 @@ batch (`DuplicateKeyException` → the existing batch is returned). Every attemp
 concurrent attempt can never overwrite the winner's file. Headers are validated on upload (`400` for an unreadable
 header).
 
+### HTTP contract boundary (DTOs)
+
+The public API has its own types in `PayRail.Api/Contracts/{PayoutBatches,Accounts,Webhooks}/`:
+
+| Kind | Examples |
+| :--- | :--- |
+| Requests | `CreatePayoutBatchRequest`, `UploadPayoutBatchRequest` (form), `ListPayoutItemsRequest` (query), `ProviderWebhookRequest` |
+| Responses | `PayoutBatchAcceptedResponse`, `PayoutBatchResponse`, `PayoutItemPageResponse`, `FundingAccountResponse`, `ProviderWebhookResponse` |
+| Mappings | Hand-written `ToCommand` / `ToQuery` / `ToResponse` extensions next to the DTOs. No AutoMapper (§8). |
+
+```text
+HTTP JSON ⇄ Request/Response DTO ⇄ (mapping) ⇄ Command/Query/ReadModel ⇄ Handler ⇄ Domain
+            └──── PayRail.Api ─────┘             └──────── PayRail.Application ────────┘
+```
+
+Rules:
+
+* Application read models (`PayoutBatchView`, `Page<T>`, …) and Domain types (`BatchStatus`, `PayoutStatus`, `Money`)
+  never cross the HTTP boundary.
+* Statuses go over the wire as strings. An unknown `status` filter is a `400` with a field error, not a binding failure.
+* Internal refactors cannot silently change the public JSON. `ApiContractBoundaryTests` fails the build if a contract
+  DTO exposes a Domain, Application or Infrastructure type.
+
 ### Composition root
 
 `Program.cs` only composes: `AddPayRailApplication()` → `AddPayRailInfrastructure(config)` → `AddPayRailApi(config)`,

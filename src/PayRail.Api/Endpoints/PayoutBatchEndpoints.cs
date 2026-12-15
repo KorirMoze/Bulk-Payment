@@ -1,15 +1,18 @@
 using IdempotentShield.AspNetCore;
 using Microsoft.AspNetCore.Mvc;
+using PayRail.Api.Contracts.PayoutBatches;
 using PayRail.Api.Middleware;
 using PayRail.Application.Abstractions.Handlers;
 using PayRail.Application.Batches.Create;
 using PayRail.Application.Common;
 using PayRail.Application.Queries;
-using PayRail.Domain.Payouts;
 
 namespace PayRail.Api.Endpoints;
 
-/// <summary>Thin endpoints: read headers/route/DTO, hand straight to a handler (§7.1).</summary>
+/// <summary>
+/// Thin endpoints (§7.1): bind a contract DTO, map it to a command/query, call the handler, map the result back
+/// to a response DTO. Application and Domain types never cross the HTTP boundary.
+/// </summary>
 internal static class PayoutBatchEndpoints
 {
     public const int MaxJsonItems = 10_000;
@@ -38,11 +41,12 @@ internal static class PayoutBatchEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         batches.MapGet("/{batchId:guid}", GetAsync)
-            .Produces<PayoutBatchView>()
+            .Produces<PayoutBatchResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         batches.MapGet("/{batchId:guid}/items", ListItemsAsync)
-            .Produces<Page<PayoutItemView>>()
+            .Produces<PayoutItemPageResponse>()
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return api;
@@ -59,53 +63,44 @@ internal static class PayoutBatchEndpoints
             throw new RequestValidationException("items", $"Between 1 and {MaxJsonItems} items are required; use /upload for larger files.");
         }
 
-        await using var csv = PayoutCsvWriter.Write(
-            request.Items.Select(i => new PayoutRowInput(i.RecipientIdentifier, i.Amount, i.ExternalReference, i.RecipientName)).ToList(),
-            request.Currency ?? string.Empty);
-
-        var result = await handler.HandleAsync(
-            new CreatePayoutBatchCommand(request.SourceAccountId, request.Currency ?? string.Empty, request.FileName ?? "api-request.csv", request.ChunkSize, csv, IdempotencyKey(http), CorrelationIdMiddleware.Get(http)),
-            cancellationToken);
+        await using var csv = PayoutCsvWriter.Write(request.ToRowInputs(), request.Currency ?? string.Empty);
+        var result = await handler.HandleAsync(request.ToCommand(csv, IdempotencyKey(http), CorrelationIdMiddleware.Get(http)), cancellationToken);
         return Accepted(result);
     }
 
     private static async Task<IResult> UploadAsync(
-        IFormFile? file,
-        [FromForm] Guid sourceAccountId,
-        [FromForm] string? currency,
-        [FromForm] int? chunkSize,
+        [AsParameters] UploadPayoutBatchRequest request,
         HttpContext http,
         ICommandHandler<CreatePayoutBatchCommand, CreatePayoutBatchResult> handler,
         CancellationToken cancellationToken)
     {
-        if (file is null || file.Length == 0)
+        if (request.File is not { Length: > 0 } file)
         {
             throw new RequestValidationException("file", "A non-empty CSV file is required.");
         }
 
         await using var content = file.OpenReadStream();
-        var result = await handler.HandleAsync(
-            new CreatePayoutBatchCommand(sourceAccountId, currency ?? string.Empty, Path.GetFileName(file.FileName), chunkSize, content, IdempotencyKey(http), CorrelationIdMiddleware.Get(http)),
-            cancellationToken);
+        var result = await handler.HandleAsync(request.ToCommand(content, IdempotencyKey(http), CorrelationIdMiddleware.Get(http)), cancellationToken);
         return Accepted(result);
     }
 
-    private static Task<PayoutBatchView> GetAsync(Guid batchId, IQueryHandler<GetPayoutBatchQuery, PayoutBatchView> handler, CancellationToken cancellationToken) =>
-        handler.HandleAsync(new GetPayoutBatchQuery(batchId), cancellationToken);
-
-    private static Task<Page<PayoutItemView>> ListItemsAsync(
+    private static async Task<PayoutBatchResponse> GetAsync(
         Guid batchId,
-        PayoutStatus? status,
-        int? afterLine,
-        int? take,
+        IQueryHandler<GetPayoutBatchQuery, PayoutBatchView> handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new GetPayoutBatchQuery(batchId), cancellationToken)).ToResponse();
+
+    private static async Task<PayoutItemPageResponse> ListItemsAsync(
+        Guid batchId,
+        [AsParameters] ListPayoutItemsRequest request,
         IQueryHandler<ListPayoutItemsQuery, Page<PayoutItemView>> handler,
         CancellationToken cancellationToken) =>
-        handler.HandleAsync(new ListPayoutItemsQuery(batchId, status, afterLine ?? 0, take ?? 100), cancellationToken);
+        (await handler.HandleAsync(request.ToQuery(batchId), cancellationToken)).ToResponse();
 
     private static IResult Accepted(CreatePayoutBatchResult result)
     {
         var url = $"/api/v1/payout-batches/{result.BatchId}";
-        return Results.Accepted(url, new PayoutBatchAcceptedResponse(result.BatchId, result.Status, result.CreatedOnUtc, url));
+        return Results.Accepted(url, result.ToAcceptedResponse(url));
     }
 
     private static string IdempotencyKey(HttpContext http) => http.Request.Headers["Idempotency-Key"].ToString();

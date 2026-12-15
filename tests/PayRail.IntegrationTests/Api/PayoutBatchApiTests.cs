@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using PayRail.Api.Contracts.PayoutBatches;
 using PayRail.Api.Endpoints;
 using PayRail.IntegrationTests.Infrastructure;
 
@@ -156,6 +157,27 @@ public sealed class PayoutBatchApiTests(PostgresFixture postgres, RedisFixture r
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/payout-batches/{created.BatchId}/items", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/accounts/{accountA}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.SendAsync(Post(BatchBody(accountA), Guid.NewGuid().ToString()), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Responses_use_contract_dtos_and_unknown_status_filter_is_a_400()
+    {
+        await using var factory = await PayRailApiFactory.CreateAsync(postgres, redis, rabbit);
+        var accountId = await factory.SeedAccountAsync(PayRailApiFactory.TenantA, 1_000m);
+        var client = factory.ClientFor(PayRailApiFactory.TenantAKey);
+        var created = await (await client.SendAsync(Post(BatchBody(accountId), Guid.NewGuid().ToString()), Ct)).Content.ReadFromJsonAsync<PayoutBatchAcceptedResponse>(Json, Ct);
+
+        var batch = await client.GetFromJsonAsync<PayoutBatchResponse>($"/api/v1/payout-batches/{created!.BatchId}", Json, Ct);
+        Assert.Equal(created.BatchId, batch!.Id);
+        Assert.False(string.IsNullOrEmpty(batch.Status));
+
+        var page = await client.GetFromJsonAsync<PayoutItemPageResponse>($"/api/v1/payout-batches/{created.BatchId}/items?status=pending", Json, Ct);
+        Assert.NotNull(page);
+
+        var invalid = await client.GetAsync($"/api/v1/payout-batches/{created.BatchId}/items?status=Bogus", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var problem = await invalid.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(problem.GetProperty("errors").TryGetProperty("status", out _));
     }
 
     [Fact]
