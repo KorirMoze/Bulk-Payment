@@ -27,10 +27,11 @@ internal static class WebApplicationExtensions
     }
 
     /// <summary>
-    /// Order matters: errors → correlation id → tenant → routing → webhook signature + idempotency → endpoint.
+    /// Order matters: request log → errors → correlation id → tenant → routing → webhook signature + idempotency → endpoint.
     /// </summary>
     public static WebApplication UsePayRailPipeline(this WebApplication app)
     {
+        app.UsePayRailRequestLogging();
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseMiddleware<CorrelationIdMiddleware>();

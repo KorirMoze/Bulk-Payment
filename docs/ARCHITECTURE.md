@@ -442,6 +442,38 @@ OpenTelemetry tracing (ASP.NET Core, HttpClient, `PayRail.BulkPayoutEngine` sour
 `CorrelationId`/`TenantId`/`EventId` scopes. Recipients are masked, and secrets and API tokens are never logged. EF Core's own
 error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug because the unit of work handles them.
 
+#### Logging (Serilog)
+
+`PayRail.Api/Hosting/LoggingExtensions.cs` sets up logging for the API host and the workers it runs.
+
+* **Levels:** the `Serilog` section in appsettings (`MinimumLevel.Default` plus overrides such as
+  `Microsoft.AspNetCore`, `Microsoft.EntityFrameworkCore` and `Polly`). Sinks are wired in code.
+* **Console:** readable in Development (`[HH:mm:ss LVL] Source (correlationId): message`), compact JSON
+  everywhere else, for container log collectors.
+* **OTLP:** logs are exported when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Seq in compose:
+  `http/protobuf` → `{endpoint}/v1/logs`, or `grpc`). They share `service.name` with traces and metrics and carry
+  trace/span ids, so a log line links to its trace.
+* **Request logging:** one event per request (`HTTP POST /api/v1/payout-batches responded 202 in 12 ms`) with
+  `CorrelationId`, `TenantId` and `Endpoint`. Levels:
+
+  | Request | Level |
+  | :--- | :--- |
+  | `/health` | Verbose |
+  | 4xx | Warning |
+  | 5xx or an exception | Error |
+  | everything else | Information |
+
+  It records only method, path and status. Headers (API keys, signatures), query strings and bodies are never logged.
+* **Scopes:** `ILogger.BeginScope` scopes become event properties:
+  * HTTP requests: `CorrelationId`, `TenantId`;
+  * consumers: `CorrelationId`, `EventId`, `TenantId`, `Consumer`;
+  * ingestion: `BatchId`, `TenantId`, `CorrelationId`.
+
+  This correlates the workers' logs without any Serilog-specific code in Application or Infrastructure. Those layers
+  still depend only on `ILogger<T>`.
+* **Startup failures:** these are logged as Fatal by a plain console logger in `Program.cs`. The host uses its own
+  logger (`preserveStaticLogger`), so parallel test hosts never share a static one.
+
 ## 9. Local runtime & operations
 
 * `docker-compose.yml`: Postgres 17 (init script creates `payrail_app NOSUPERUSER NOBYPASSRLS` with default

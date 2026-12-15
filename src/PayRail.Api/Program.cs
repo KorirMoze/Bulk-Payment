@@ -1,22 +1,38 @@
 using PayRail.Api.Hosting;
 using PayRail.Application;
 using PayRail.Infrastructure;
+using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+Log.Logger = LoggingExtensions.CreateStartupLogger();
 
-builder.Services
-    .AddPayRailApplication()
-    .AddPayRailInfrastructure(builder.Configuration)
-    .AddPayRailApi(builder.Configuration);
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
 
-var app = builder.Build();
+    builder.AddPayRailSerilog();
+    builder.Services
+        .AddPayRailApplication()
+        .AddPayRailInfrastructure(builder.Configuration)
+        .AddPayRailApi(builder.Configuration);
 
-await app.PrepareDatabaseAsync();
+    var app = builder.Build();
 
-app.UsePayRailPipeline();
-app.MapPayRailEndpoints();
+    await app.PrepareDatabaseAsync();
 
-await app.RunAsync();
+    app.UsePayRailPipeline();
+    app.MapPayRailEndpoints();
+
+    await app.RunAsync();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "PayRail API terminated unexpectedly");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
 
 /// <summary>Entry point; public for <c>WebApplicationFactory</c>.</summary>
 public partial class Program;

@@ -15,6 +15,9 @@ namespace PayRail.Api.Hosting;
 /// <summary>API-layer service registrations. Application and Infrastructure register themselves.</summary>
 internal static class ServiceCollectionExtensions
 {
+    /// <summary>OpenTelemetry <c>service.name</c> for traces, metrics and logs.</summary>
+    public const string ServiceName = "payrail-bulk-payout-engine";
+
     public static IServiceCollection AddPayRailApi(this IServiceCollection services, IConfiguration configuration) =>
         services
             .AddPayRailHttp()
@@ -78,7 +81,7 @@ internal static class ServiceCollectionExtensions
     private static IServiceCollection AddPayRailTelemetry(this IServiceCollection services, IConfiguration configuration)
     {
         var telemetry = services.AddOpenTelemetry()
-            .ConfigureResource(r => r.AddService("payrail-bulk-payout-engine"))
+            .ConfigureResource(r => r.AddService(ServiceName))
             .WithTracing(t => t
                 .AddSource(PayRailTelemetry.SourceName)
                 .AddAspNetCoreInstrumentation()

@@ -53,5 +53,8 @@ curl -H "X-Api-Key: dev-tenant-key" "http://localhost:5080/api/v1/payout-batches
 curl -H "X-Api-Key: dev-tenant-key" http://localhost:5080/api/v1/accounts/22222222-2222-2222-2222-222222222222
 ```
 
+Logs use Serilog: a readable console in Development, JSON elsewhere. Change levels under `Serilog:MinimumLevel` in
+appsettings, for example `"Override": { "PayRail": "Debug" }`.
+
 The default provider is `chaos-mock`, a fake rail with weighted settled, accepted, rejected and unknown outcomes. Seq
 (traces, metrics, logs over OTLP) is at http://localhost:5341.

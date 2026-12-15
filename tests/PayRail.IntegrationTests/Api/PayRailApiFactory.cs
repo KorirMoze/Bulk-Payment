@@ -36,7 +36,7 @@ public sealed class PayRailApiFactory(string db, string redis, string rabbit) : 
         {
             ["ConnectionStrings:PayRail"] = db,
             ["ConnectionStrings:Redis"] = redis,
-            ["Logging:LogLevel:Default"] = "Warning",
+            ["Serilog:MinimumLevel:Default"] = "Warning",
             ["Tenancy:ApiKeys:0:KeySha256"] = TenantResolutionMiddleware.Hash(TenantAKey),
             ["Tenancy:ApiKeys:0:TenantId"] = TenantA.ToString(),
             ["Tenancy:ApiKeys:1:KeySha256"] = TenantResolutionMiddleware.Hash(TenantBKey),

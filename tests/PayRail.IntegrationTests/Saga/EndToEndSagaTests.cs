@@ -28,7 +28,7 @@ public sealed class EndToEndSagaTests(PostgresFixture postgres, RabbitMqFixture 
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:PayRail"] = db,
-            ["Logging:LogLevel:Default"] = "Warning",
+            ["Serilog:MinimumLevel:Default"] = "Warning",
             ["Messaging:Broker"] = "RabbitMq",
             ["Messaging:RabbitMq:ConnectionString"] = rabbit.ConnectionString,
             ["Messaging:RabbitMq:Exchange"] = prefix + ".events",
