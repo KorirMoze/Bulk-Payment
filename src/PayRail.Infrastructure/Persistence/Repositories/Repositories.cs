@@ -73,7 +73,7 @@ internal sealed class BulkImportChunkRepository(PayRailDbContext db) : IBulkImpo
             .Where(x => x.BatchId == batchId)
             .GroupBy(_ => 1)
             .Select(g => new ChunkTotals(g.Count(), g.Sum(x => x.ItemCount), g.Sum(x => x.ReservedItemCount), g.Sum(x => x.ReservedAmount)))
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
         return totals ?? new ChunkTotals(0, 0, 0, 0m);
     }
 }

@@ -28,6 +28,19 @@ public static class PersistenceSetup
                 (RelationalEventId.CommandError, LogLevel.Debug)));
     }
 
+    /// <summary>
+    /// Applies migrations with an owner/admin connection. The application role (<c>payrail_app</c>) has no DDL rights.
+    /// </summary>
+    public static async Task MigrateAsync(string adminConnectionString, CancellationToken cancellationToken = default)
+    {
+        var options = new DbContextOptionsBuilder<PayRailDbContext>();
+        Configure(options, adminConnectionString);
+        var system = new TenantContext();
+        system.UseSystemScope();
+        await using var db = new PayRailDbContext(options.Options, system);
+        await db.Database.MigrateAsync(cancellationToken);
+    }
+
     public static IServiceCollection AddPayRailPersistence(this IServiceCollection services, string connectionString)
     {
         services.AddScoped<TenantContext>();

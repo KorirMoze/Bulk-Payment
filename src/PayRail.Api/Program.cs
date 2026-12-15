@@ -5,6 +5,7 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using PayRail.Api;
 using PayRail.Api.Endpoints;
 using PayRail.Api.Middleware;
 using PayRail.Application;
@@ -59,6 +60,19 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
 }
 
 var app = builder.Build();
+
+// Opt-in for local/dev: production runs migrations as a separate, privileged deployment step.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await PersistenceSetup.MigrateAsync(
+        app.Configuration.GetConnectionString("PayRailAdmin")
+            ?? throw new InvalidOperationException("Connection string 'PayRailAdmin' is required when Database:MigrateOnStartup is true."));
+}
+
+if (app.Environment.IsDevelopment())
+{
+    await DevelopmentSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

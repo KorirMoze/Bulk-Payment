@@ -198,6 +198,39 @@ public sealed class PayoutBatchApiTests(PostgresFixture postgres, RedisFixture r
     }
 
     [Fact]
+    public async Task Retried_upload_with_a_new_multipart_boundary_is_replayed_not_rejected()
+    {
+        await using var factory = await PayRailApiFactory.CreateAsync(postgres, redis, rabbit);
+        var accountId = await factory.SeedAccountAsync(PayRailApiFactory.TenantA, 1_000m);
+        var client = factory.ClientFor(PayRailApiFactory.TenantAKey);
+        var key = Guid.NewGuid().ToString();
+        var csv = Encoding.UTF8.GetBytes("recipient_identifier,amount,currency\n254700000001,10,KES\n");
+
+        HttpRequestMessage Upload(byte[] content)
+        {
+            var form = new MultipartFormDataContent("boundary-" + Guid.NewGuid().ToString("N"))
+            {
+                { new StringContent(accountId.ToString()), "sourceAccountId" },
+                { new StringContent("KES"), "currency" },
+                { new ByteArrayContent(content), "file", "p.csv" },
+            };
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payout-batches/upload") { Content = form };
+            request.Headers.Add("Idempotency-Key", key);
+            return request;
+        }
+
+        var first = await client.SendAsync(Upload(csv), Ct);
+        var retry = await client.SendAsync(Upload(csv), Ct);
+        var changed = await client.SendAsync(Upload(Encoding.UTF8.GetBytes("recipient_identifier,amount,currency\n254700000001,99,KES\n")), Ct);
+
+        Assert.Equal(HttpStatusCode.Accepted, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+        Assert.True(retry.Headers.Contains("Idempotent-Replayed"));
+        Assert.Equal(await first.Content.ReadAsStringAsync(Ct), await retry.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, changed.StatusCode);
+    }
+
+    [Fact]
     public async Task Upload_with_unreadable_header_is_rejected_with_400()
     {
         await using var factory = await PayRailApiFactory.CreateAsync(postgres, redis, rabbit);

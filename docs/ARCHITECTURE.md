@@ -359,3 +359,25 @@ OpenTelemetry tracing (ASP.NET Core, HttpClient, `PayRail.BulkPayoutEngine` sour
 `payrail.items.stuck_processing`, runtime). OTLP export is enabled when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Logs carry
 `CorrelationId`/`TenantId`/`EventId` scopes. Recipients are masked, and secrets and API tokens are never logged. EF Core's own
 error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug because the unit of work handles them.
+
+## 9. Local runtime & operations
+
+* `docker-compose.yml`: Postgres 17 (init script creates `payrail_app NOSUPERUSER NOBYPASSRLS` with default
+  privileges), RabbitMQ 4 (management UI on 15672), Seq as the OTLP sink. **Redis is not started by default**:
+  the local setup reuses an existing Redis on `localhost:6379`. The bundled one is behind `--profile redis`. The API
+  container (`--profile app`) reads `PAYRAIL_REDIS`.
+* Credentials that must not be committed (for example an existing Redis password) go in user-secrets or environment
+  variables.
+* Migrations need an owner connection (`ConnectionStrings:PayRailAdmin`). `Database:MigrateOnStartup` is for
+  development only; production runs migrations as a separate privileged step. The app itself connects as `payrail_app`.
+* `DevSeed` (Development only) opens funding accounts, because top-ups are Phase 2 (§11.4.4).
+* Smoke run (2026-12-15) against the real stack with `docs/samples/payroll-sample.csv` (1,200 rows):
+  * every row ended terminal: 1,093 succeeded, 68 provider rejections, 27 Unknown outcomes resolved by reconciliation as not executed, 12 malformed rows
+  * reserved balance returned to 0, and the ledger reconciles exactly
+  * a retried upload with a new multipart boundary was replayed
+
+### Multipart fingerprinting
+
+Clients generate a new random multipart boundary on every retry. So `IdempotentShield` hashes multipart bodies part by
+part (content-disposition, content type, content, all length-prefixed) rather than as raw bytes. Otherwise a genuine
+retry would look like a different payload (`422`).

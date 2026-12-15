@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -169,20 +172,59 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idempot
         await context.Response.Body.WriteAsync(Convert.FromBase64String(response.BodyBase64), context.RequestAborted);
     }
 
+    /// <summary>
+    /// SHA-256 over method, path and payload. Multipart bodies are hashed part by part (headers + content), never as raw
+    /// bytes: clients pick a fresh random boundary on every retry, and that must not look like a different payload.
+    /// </summary>
     private static async Task<string> FingerprintAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         request.EnableBuffering();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(System.Text.Encoding.UTF8.GetBytes($"{request.Method} {request.Path.Value}\n"));
-        var buffer = new byte[81_920];
-        int read;
-        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
+        hash.AppendData(Encoding.UTF8.GetBytes($"{request.Method} {request.Path.Value}\n"));
+
+        if (MediaTypeHeaderValue.TryParse(request.ContentType, out var mediaType)
+            && mediaType.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase)
+            && HeaderUtilities.RemoveQuotes(mediaType.Boundary).Value is { Length: > 0 } boundary)
         {
-            hash.AppendData(buffer, 0, read);
+            var reader = new MultipartReader(boundary, request.Body);
+            while (await reader.ReadNextSectionAsync(cancellationToken) is { } section)
+            {
+                AppendField(hash, "part");
+                AppendField(hash, section.ContentDisposition ?? string.Empty);
+                AppendField(hash, section.ContentType ?? string.Empty);
+                await AppendStreamAsync(hash, section.Body, cancellationToken);
+            }
+        }
+        else
+        {
+            AppendField(hash, request.ContentType ?? string.Empty);
+            await AppendStreamAsync(hash, request.Body, cancellationToken);
         }
 
         request.Body.Position = 0;
         return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    /// <summary>Length-prefixed so field boundaries cannot be shifted to forge a collision.</summary>
+    private static void AppendField(IncrementalHash hash, string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        hash.AppendData(BitConverter.GetBytes(bytes.Length));
+        hash.AppendData(bytes);
+    }
+
+    private static async Task AppendStreamAsync(IncrementalHash hash, Stream stream, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[81_920];
+        long total = 0;
+        int read;
+        while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            hash.AppendData(buffer, 0, read);
+            total += read;
+        }
+
+        hash.AppendData(BitConverter.GetBytes(total));
     }
 
     internal static Task ProblemAsync(HttpContext context, int status, string title, string detail)

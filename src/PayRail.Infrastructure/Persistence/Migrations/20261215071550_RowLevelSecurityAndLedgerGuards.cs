@@ -64,6 +64,7 @@ namespace PayRail.Infrastructure.Persistence.Migrations
                         GRANT SELECT, INSERT, UPDATE ON funding_accounts, payout_batches, payout_items,
                             bulk_import_chunks, outbox_messages, inbox_messages TO payrail_app;
                         GRANT SELECT, INSERT ON ledger_entries TO payrail_app;
+                        REVOKE UPDATE, DELETE, TRUNCATE ON ledger_entries FROM payrail_app;
                     END IF;
                 END
                 $$;
