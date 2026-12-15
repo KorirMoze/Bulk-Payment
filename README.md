@@ -25,6 +25,13 @@ dotnet test --configuration Release --no-build
 docker compose up -d                       # Postgres 17 (+ payrail_app role), RabbitMQ 4, Seq
 # Existing Redis with a password? Keep it out of source control:
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<your-redis-password>" --project src/PayRail.Api
+# Existing Postgres instead of the compose one? Create the role once (as postgres):
+#   CREATE ROLE payrail_app LOGIN PASSWORD '<app-password>' NOSUPERUSER NOBYPASSRLS;
+#   GRANT CONNECT ON DATABASE <db> TO payrail_app;  GRANT USAGE ON SCHEMA public TO payrail_app;
+#   ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, INSERT, UPDATE ON TABLES TO payrail_app;
+# then point migrations (owner) and the app (payrail_app, never a superuser: it would bypass RLS) at it:
+dotnet user-secrets set "ConnectionStrings:PayRailAdmin" "Host=localhost;Port=5432;Database=<db>;Username=postgres;Password=<pw>" --project src/PayRail.Api
+dotnet user-secrets set "ConnectionStrings:PayRail" "Host=localhost;Port=5432;Database=<db>;Username=payrail_app;Password=<app-password>" --project src/PayRail.Api
 dotnet run --project src/PayRail.Api       # http://localhost:5080, migrates + seeds a dev account
 ```
 
