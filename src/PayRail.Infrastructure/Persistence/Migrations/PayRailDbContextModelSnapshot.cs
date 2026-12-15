@@ -355,11 +355,11 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
 
-                b.Property<decimal>("_amount")
+                b.Property<decimal>("Amount")
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("amount");
 
-                b.Property<string>("_currency")
+                b.Property<string>("Currency")
                     .IsRequired()
                     .HasMaxLength(3)
                     .HasColumnType("character(3)")

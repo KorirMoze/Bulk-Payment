@@ -173,7 +173,7 @@ public sealed class BatchIngestionService(
                 continue;
             }
 
-            var amount = item.Amount;
+            var amount = item.Money;
             FundingAccountService.ReserveFunds(account, amount);
             ledger.Add(ledgerFactory.Record(account, LedgerEntryType.ReservationHold, amount, item.Id, $"Hold for batch {batch.Id:N} line {row.LineNumber}", now));
             outbox.Add(new PayoutItemRequestedEvent(

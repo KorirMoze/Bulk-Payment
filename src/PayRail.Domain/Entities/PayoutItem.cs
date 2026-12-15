@@ -18,13 +18,10 @@ public sealed class PayoutItem : ITenantOwned
 {
     public const int MaxFailureReasonLength = 500;
 
-    private decimal _amount;
-    private string _currency;
-
     internal PayoutItem()
     {
         RecipientIdentifier = string.Empty;
-        _currency = string.Empty;
+        Currency = string.Empty;
     }
 
     public Guid Id { get; internal init; }
@@ -41,15 +38,12 @@ public sealed class PayoutItem : ITenantOwned
 
     public string RecipientIdentifier { get; internal init; }
 
-    public Money Amount
-    {
-        get => new(_amount, _currency);
-        internal init
-        {
-            _amount = value.Amount;
-            _currency = value.Currency;
-        }
-    }
+    public decimal Amount { get; internal init; }
+
+    public string Currency { get; internal init; }
+
+    /// <summary><see cref="Amount"/> and <see cref="Currency"/> together, for the money rules. Not a column.</summary>
+    public Money Money => new(Amount, Currency);
 
     public string? ExternalReference { get; internal set; }
 

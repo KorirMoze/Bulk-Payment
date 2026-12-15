@@ -74,7 +74,7 @@ public sealed class PayoutDisbursementConsumer(
         await transaction.CommitAsync(cancellationToken);
         unitOfWork.ClearChanges();
 
-        return new DisbursementRequest(item.Id, item.TenantId, item.RecipientIdentifier, item.Amount, item.ExternalReference);
+        return new DisbursementRequest(item.Id, item.TenantId, item.RecipientIdentifier, item.Money, item.ExternalReference);
     }
 
     private async Task<DisbursementResult> DisburseAsync(DisbursementRequest request, CancellationToken cancellationToken)

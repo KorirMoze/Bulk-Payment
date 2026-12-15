@@ -64,8 +64,8 @@ public sealed class PayoutSettlementConsumer(
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         PayoutItemStateService.MarkSucceeded(item, e.ProviderReference, now);
-        FundingAccountService.SettleReservedFunds(account, item.Amount);
-        ledger.Add(ledgerFactory.Record(account, LedgerEntryType.DisbursementSettlement, item.Amount, item.Id, $"Settled ref {e.ProviderReference}", now));
+        FundingAccountService.SettleReservedFunds(account, item.Money);
+        ledger.Add(ledgerFactory.Record(account, LedgerEntryType.DisbursementSettlement, item.Money, item.Id, $"Settled ref {e.ProviderReference}", now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

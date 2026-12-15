@@ -88,7 +88,8 @@ classDiagram
       Guid Id = DeterministicId(batch:item:line)
       Guid BatchId
       Guid AccountId
-      Money Amount
+      decimal Amount
+      string Currency
       PayoutStatus Status
       MarkProcessing()
       MarkSucceeded(ref)

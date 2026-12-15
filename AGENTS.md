@@ -103,7 +103,7 @@ PayRail.BulkPayoutEngine/
 - `ChunkSize` is stored when the batch is created and never changes, so chunk IDs stay stable when a crashed run is repeated.
 
 ### 3.4 `PayoutItem` (Aggregate Root)
-- **Fields:** `Guid Id`, `Guid BatchId`, `int LineNumber` (1-based data-row index, header excluded), `string RecipientIdentifier` (MSISDN or account number), `Money Amount`, `string? ExternalReference`, `string? ProviderReference`, `string? FailureCode`, `string? FailureReason`, `PayoutStatus Status`, `uint Version` (`xmin`).
+- **Fields:** `Guid Id`, `Guid BatchId`, `int LineNumber` (1-based data-row index, header excluded), `string RecipientIdentifier` (MSISDN or account number), `decimal Amount` + `string Currency` (two plain columns; read-only `Money Money` helper, not mapped), `string? ExternalReference`, `string? ProviderReference`, `string? FailureCode`, `string? FailureReason`, `PayoutStatus Status`, `uint Version` (`xmin`).
 - **States (`PayoutStatus`):**
   - `Pending` → `Processing` (`MarkProcessing()`, before calling the provider)
   - `Processing` → `Succeeded` (`MarkSucceeded(providerReference)`, settlement confirmed)

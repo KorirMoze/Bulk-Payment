@@ -16,9 +16,9 @@ internal sealed class PayoutItemConfiguration : IEntityTypeConfiguration<PayoutI
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TenantId).IsRequired();
         builder.Property(x => x.RecipientIdentifier).HasMaxLength(64).IsRequired();
-        builder.Property<decimal>("_amount").HasColumnName("amount").HasColumnType("numeric(19,4)");
-        builder.Property<string>("_currency").HasColumnName("currency").HasMaxLength(3).IsFixedLength().IsRequired();
-        builder.Ignore(x => x.Amount);
+        builder.Property(x => x.Amount).HasColumnName("amount").HasColumnType("numeric(19,4)");
+        builder.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(3).IsFixedLength().IsRequired();
+        builder.Ignore(x => x.Money);
         builder.Property(x => x.ExternalReference).HasMaxLength(128);
         builder.Property(x => x.ProviderReference).HasMaxLength(128);
         builder.Property(x => x.FailureCode).HasMaxLength(64);

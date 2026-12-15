@@ -60,8 +60,8 @@ public sealed class PayoutCompensationConsumer(
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         PayoutItemStateService.MarkFailed(item, e.FailureCode, e.FailureReason, now);
-        FundingAccountService.ReleaseReservedFunds(account, item.Amount);
-        ledger.Add(ledgerFactory.Record(account, LedgerEntryType.CompensationCredit, item.Amount, item.Id, $"Released: {e.FailureCode}", now));
+        FundingAccountService.ReleaseReservedFunds(account, item.Money);
+        ledger.Add(ledgerFactory.Record(account, LedgerEntryType.CompensationCredit, item.Money, item.Id, $"Released: {e.FailureCode}", now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
