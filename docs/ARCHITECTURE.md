@@ -353,6 +353,13 @@ batch (`DuplicateKeyException` → the existing batch is returned). Every attemp
 concurrent attempt can never overwrite the winner's file. Headers are validated on upload (`400` for an unreadable
 header).
 
+### Composition root
+
+`Program.cs` only composes: `AddPayRailApplication()` → `AddPayRailInfrastructure(config)` → `AddPayRailApi(config)`,
+then `PrepareDatabaseAsync()`, `UsePayRailPipeline()` and `MapPayRailEndpoints()`. The API registrations (HTTP and
+ProblemDetails, OpenAPI, edge, health checks, telemetry) and the startup, middleware and route code live in
+`PayRail.Api/Hosting/`.
+
 ### Pipeline order
 
 `UseExceptionHandler` → `CorrelationIdMiddleware` (reads `X-Correlation-Id` or generates a v7 GUID, echoes it,
