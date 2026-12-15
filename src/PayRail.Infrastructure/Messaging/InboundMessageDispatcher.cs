@@ -3,10 +3,10 @@ using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PayRail.Application.Abstractions.Messaging;
-using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Payouts;
 using PayRail.Contracts;
 using PayRail.Infrastructure.Observability;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Infrastructure.Messaging;
 

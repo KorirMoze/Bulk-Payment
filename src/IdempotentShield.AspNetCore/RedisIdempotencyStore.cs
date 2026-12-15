@@ -4,27 +4,6 @@ using StackExchange.Redis;
 
 namespace IdempotentShield.AspNetCore;
 
-public enum BeginOutcome
-{
-    Started,
-    InProgress,
-    Completed,
-    FingerprintMismatch,
-}
-
-public sealed record StoredResponse(int StatusCode, string? ContentType, string? Location, string? BodyBase64);
-
-public sealed record BeginResult(BeginOutcome Outcome, string? LockToken, StoredResponse? Response);
-
-public interface IIdempotencyStore
-{
-    Task<BeginResult> BeginAsync(string key, string fingerprint, TimeSpan lockTtl);
-
-    Task<bool> CompleteAsync(string key, string lockToken, string fingerprint, StoredResponse? response, TimeSpan ttl);
-
-    Task ReleaseAsync(string key, string lockToken);
-}
-
 /// <summary>
 /// Redis implementation. All state transitions are single Lua scripts, so concurrent requests with the same key
 /// see exactly one winner. The lock token fences late writers whose lock already expired.

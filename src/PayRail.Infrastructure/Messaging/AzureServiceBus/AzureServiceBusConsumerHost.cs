@@ -1,60 +1,9 @@
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Messaging;
 
 namespace PayRail.Infrastructure.Messaging.AzureServiceBus;
-
-internal sealed class ServiceBusClientProvider(IOptions<MessagingOptions> options) : IAsyncDisposable
-{
-    private readonly Lazy<ServiceBusClient> _client = new(() => new ServiceBusClient(
-        options.Value.AzureServiceBus.ConnectionString
-            ?? throw new InvalidOperationException("Messaging:AzureServiceBus:ConnectionString is not configured.")));
-
-    public ServiceBusClient Client => _client.Value;
-
-    public AzureServiceBusOptions Options => options.Value.AzureServiceBus;
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_client.IsValueCreated)
-        {
-            await _client.Value.DisposeAsync();
-        }
-    }
-}
-
-/// <summary>
-/// Production publisher. <c>MessageId</c> = <c>EventId</c>, so enabling duplicate detection on the topic also
-/// drops re-published outbox rows. Subject = event type (subscriptions filter on it).
-/// </summary>
-internal sealed class AzureServiceBusPublisher(ServiceBusClientProvider clients) : IMessageBrokerPublisher, IAsyncDisposable
-{
-    private readonly Lazy<ServiceBusSender> _sender = new(() => clients.Client.CreateSender(clients.Options.Topic));
-
-    public Task PublishAsync(OutboundMessage message, CancellationToken cancellationToken)
-    {
-        var busMessage = new ServiceBusMessage(BinaryData.FromString(message.Payload))
-        {
-            MessageId = message.MessageId.ToString("D"),
-            CorrelationId = message.CorrelationId.ToString("D"),
-            Subject = message.Type,
-            ContentType = "application/json",
-        };
-        busMessage.ApplicationProperties["tenant-id"] = message.TenantId?.ToString("D");
-        busMessage.ApplicationProperties["traceparent"] = System.Diagnostics.Activity.Current?.Id;
-        return _sender.Value.SendMessageAsync(busMessage, cancellationToken);
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_sender.IsValueCreated)
-        {
-            await _sender.Value.DisposeAsync();
-        }
-    }
-}
 
 /// <summary>
 /// One <see cref="ServiceBusProcessor"/> per consumer subscription (provisioned by infrastructure-as-code with a

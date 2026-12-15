@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using PayRail.Application.Abstractions.Tenancy;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Infrastructure.Persistence;
 

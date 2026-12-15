@@ -1,7 +1,7 @@
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Domain.Accounts;
 using PayRail.Domain.Common;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Api;
 

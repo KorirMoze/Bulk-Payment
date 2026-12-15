@@ -557,7 +557,7 @@ Each polling job is a pair, the same shape as `OutboxDispatcherWorker` + `Outbox
 | | Folder | Answers | Contains |
 | :--- | :--- | :--- | :--- |
 | **Worker** | `PayRail.Worker/Workers/` | *When* does it run? | A `BackgroundService` built on `PollingWorker<TService>`: the on/off switch and the interval. No business logic. |
-| **WorkerService** | `PayRail.Worker/Services/` | *What* does one run do? | `IWorkerService.RunOnceAsync`: find what is due across all tenants, then process each item in its own tenant scope, so one failure never blocks the rest. |
+| **WorkerService** | `PayRail.Worker/Services/` | *What* does one run do? | Its own interface (`IBatchIngestionWorkerService : IWorkerService`, …) with `RunOnceAsync`. The Worker depends on the interface, never the class: find what is due across all tenants, then process each item in its own tenant scope, so one failure never blocks the rest. |
 | **Use case** | `PayRail.Application/` | *What are the rules?* | Ingestion, finalization or reconciliation of one batch or item. |
 
 `PollingWorker<TService>` holds the loop in one place:
@@ -585,6 +585,21 @@ All jobs are safe to run as several copies at once:
 
 So `--scale worker=3` is safe. The switches let you split the work, for example one deployment with only consumers and
 another with only ingestion.
+
+### Source layout: one type per file
+
+Interfaces and their implementations never share a file:
+
+* each interface has its own file, named after it (`IPayoutItemRepository.cs`, `IOutbox.cs`, `IIdempotencyStore.cs`);
+* each implementation has its own file next to the code that uses it (`PayoutItemRepository.cs`, `EfOutbox.cs`,
+  `RedisIdempotencyStore.cs`);
+* records and enums used by a port (`DisbursementResult`, `StuckPayoutItem`, `OutboundMessage`) also get their own files;
+* ports live in `PayRail.Application/Abstractions/`. The one implementation that belongs in Application,
+  `TenantContext`, lives in `PayRail.Application/Tenancy/`;
+* Workers depend on per-service interfaces, registered as `AddSingleton<IBatchIngestionWorkerService, BatchIngestionWorkerService>()`.
+
+Small groups that always change together still share a file: a command and its handler, an options class and its
+section name, a set of related request/response DTOs.
 
 ### Shared configuration
 

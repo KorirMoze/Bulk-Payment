@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Polly.CircuitBreaker;
@@ -8,28 +7,6 @@ using PayRail.Application.Abstractions.Providers;
 using PayRail.Application.Common;
 
 namespace PayRail.Infrastructure.Providers;
-
-public sealed class HttpProviderOptions
-{
-    public Uri? BaseUrl { get; set; }
-
-    /// <summary>Bearer token. Never logged.</summary>
-    public string? ApiToken { get; set; }
-
-    public TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromSeconds(10);
-
-    public TimeSpan TotalTimeout { get; set; } = TimeSpan.FromSeconds(45);
-
-    public int MaxRetryAttempts { get; set; } = 3;
-
-    public TimeSpan RetryBaseDelay { get; set; } = TimeSpan.FromMilliseconds(500);
-
-    public TimeSpan CircuitBreakDuration { get; set; } = TimeSpan.FromSeconds(30);
-
-    public double CircuitFailureRatio { get; set; } = 0.5;
-
-    public int CircuitMinimumThroughput { get; set; } = 10;
-}
 
 /// <summary>
 /// Base for JSON-over-HTTP rails. Sends <c>Idempotency-Key: {PayoutItem.Id}</c> on every disbursement, which is what
@@ -164,18 +141,4 @@ public abstract class HttpPayoutProviderAdapter(HttpClient httpClient, ILogger l
         [property: JsonPropertyName("providerReference")] string? ProviderReference,
         [property: JsonPropertyName("errorCode")] string? ErrorCode,
         [property: JsonPropertyName("errorMessage")] string? ErrorMessage);
-}
-
-public sealed class MobileMoneyAdapter(HttpClient httpClient, ILogger<MobileMoneyAdapter> logger) : HttpPayoutProviderAdapter(httpClient, logger)
-{
-    public const string Code = "mobile-money";
-
-    public override string ProviderCode => Code;
-}
-
-public sealed class BankTransferAdapter(HttpClient httpClient, ILogger<BankTransferAdapter> logger) : HttpPayoutProviderAdapter(httpClient, logger)
-{
-    public const string Code = "bank-transfer";
-
-    public override string ProviderCode => Code;
 }

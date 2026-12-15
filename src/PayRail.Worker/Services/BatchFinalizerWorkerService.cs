@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Batches;
 using PayRail.Domain.Batches;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Worker.Services;
 
@@ -15,7 +15,7 @@ namespace PayRail.Worker.Services;
 public sealed class BatchFinalizerWorkerService(
     IServiceScopeFactory scopeFactory,
     IOptions<FinalizerWorkerOptions> options,
-    ILogger<BatchFinalizerWorkerService> logger) : IWorkerService
+    ILogger<BatchFinalizerWorkerService> logger) : IBatchFinalizerWorkerService
 {
     private static readonly BatchStatus[] Processing = [BatchStatus.Processing];
 

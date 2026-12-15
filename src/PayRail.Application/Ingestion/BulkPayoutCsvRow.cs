@@ -16,27 +16,3 @@ public sealed record BulkPayoutCsvRow(
 {
     public bool IsValid => Error is null;
 }
-
-/// <summary>Streams rows without buffering the file (§5.1).</summary>
-public interface IBulkPayoutStreamReader
-{
-    IAsyncEnumerable<BulkPayoutCsvRow> StreamRowsAsync(Stream stream, CancellationToken cancellationToken);
-}
-
-/// <summary>The file as a whole cannot be read (missing header columns, runaway quoted field).</summary>
-public sealed class InvalidPayoutFileException : Exception
-{
-    public InvalidPayoutFileException(string message)
-        : base(message)
-    {
-    }
-
-    public InvalidPayoutFileException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
-
-    public InvalidPayoutFileException()
-    {
-    }
-}

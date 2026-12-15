@@ -5,11 +5,11 @@ namespace PayRail.Worker.Workers;
 
 /// <summary>Every <c>Workers:Finalizer:PollInterval</c>, closes batches whose payouts have all finished.</summary>
 public sealed class BatchFinalizerWorker(
-    BatchFinalizerWorkerService service,
+    IBatchFinalizerWorkerService service,
     IOptions<FinalizerWorkerOptions> options,
     TimeProvider timeProvider,
     ILogger<BatchFinalizerWorker> logger)
-    : PollingWorker<BatchFinalizerWorkerService>(service, timeProvider, logger)
+    : PollingWorker<IBatchFinalizerWorkerService>(service, timeProvider, logger)
 {
     protected override bool Enabled => options.Value.Enabled;
 

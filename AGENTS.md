@@ -66,6 +66,8 @@ PayRail.BulkPayoutEngine/
 
 **Consequence:** `Application` must not reference EF Core or Npgsql types (`DbUpdateException`, `DbUpdateConcurrencyException`, `ChangeTracker`, `PostgresException`). `Application` defines ports such as `IUnitOfWork` and the exceptions `ConcurrencyConflictException` and `DuplicateKeyException`. `Infrastructure` translates provider errors into them: SQLSTATE `23505` becomes `DuplicateKeyException`, and an `xmin` conflict becomes `ConcurrencyConflictException`. The unit-of-work implementation clears the change tracker.
 
+**One interface per file.** An interface never shares a file with its implementation, and each implementation has its own file. Ports go in `PayRail.Application/Abstractions/`, implementations in the project that owns them. Background services depend on their own interface (`IBatchIngestionWorkerService`), not on the concrete class.
+
 ---
 
 ## 3. Domain Model & State Machines

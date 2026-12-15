@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
+using PayRail.Application.Tenancy;
 
 [assembly: AssemblyFixture(typeof(PayRail.IntegrationTests.Infrastructure.PostgresFixture))]
 

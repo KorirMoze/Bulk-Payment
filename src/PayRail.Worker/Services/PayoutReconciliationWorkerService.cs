@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Reconciliation;
 using PayRail.Infrastructure.Observability;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Worker.Services;
 
@@ -20,7 +20,7 @@ public sealed class PayoutReconciliationWorkerService(
     IServiceScopeFactory scopeFactory,
     IOptions<ReconciliationOptions> options,
     TimeProvider timeProvider,
-    ILogger<PayoutReconciliationWorkerService> logger) : IWorkerService
+    ILogger<PayoutReconciliationWorkerService> logger) : IPayoutReconciliationWorkerService
 {
     public async Task RunOnceAsync(CancellationToken cancellationToken)
     {

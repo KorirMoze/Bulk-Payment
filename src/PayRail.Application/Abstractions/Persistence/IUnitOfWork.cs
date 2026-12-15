@@ -15,10 +15,3 @@ public interface IUnitOfWork
     /// <summary>Detaches every tracked entity so the next attempt reloads fresh state.</summary>
     void ClearChanges();
 }
-
-public interface IUnitOfWorkTransaction : IAsyncDisposable
-{
-    Task CommitAsync(CancellationToken cancellationToken);
-
-    Task RollbackAsync(CancellationToken cancellationToken);
-}

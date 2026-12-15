@@ -50,13 +50,13 @@ public static class WorkerSetup
         services.Configure<FinalizerWorkerOptions>(configuration.GetSection(FinalizerWorkerOptions.SectionName));
         services.TryAddSingleton<IOperationalAlerts, OperationalAlerts>();
 
-        services.AddSingleton<BatchIngestionWorkerService>();
+        services.AddSingleton<IBatchIngestionWorkerService, BatchIngestionWorkerService>();
         services.AddHostedService<BatchIngestionWorker>();
 
-        services.AddSingleton<PayoutReconciliationWorkerService>();
+        services.AddSingleton<IPayoutReconciliationWorkerService, PayoutReconciliationWorkerService>();
         services.AddHostedService<PayoutReconciliationWorker>();
 
-        services.AddSingleton<BatchFinalizerWorkerService>();
+        services.AddSingleton<IBatchFinalizerWorkerService, BatchFinalizerWorkerService>();
         services.AddHostedService<BatchFinalizerWorker>();
         return services;
     }

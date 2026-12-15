@@ -30,15 +30,3 @@ public sealed class OutboxMessage
         LastError = error.Length <= MaxErrorLength ? error : error[..MaxErrorLength];
     }
 }
-
-/// <summary>Row in <c>inbox_messages</c>; composite key (message_id, consumer_name).</summary>
-public sealed class InboxMessage
-{
-    public Guid MessageId { get; set; }
-
-    public required string ConsumerName { get; set; }
-
-    public Guid? TenantId { get; set; }
-
-    public DateTime ProcessedOnUtc { get; set; }
-}

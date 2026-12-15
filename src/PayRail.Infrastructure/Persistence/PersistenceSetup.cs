@@ -10,6 +10,7 @@ using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Infrastructure.Persistence.Outbox;
 using PayRail.Infrastructure.Persistence.Repositories;
 using PayRail.Infrastructure.Persistence.Schema;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Infrastructure.Persistence;
 

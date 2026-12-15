@@ -6,11 +6,11 @@ namespace PayRail.Worker.Workers;
 
 /// <summary>Every <c>Reconciliation:PollInterval</c>, follows up on payouts whose outcome is unclear.</summary>
 public sealed class PayoutReconciliationWorker(
-    PayoutReconciliationWorkerService service,
+    IPayoutReconciliationWorkerService service,
     IOptions<ReconciliationOptions> options,
     TimeProvider timeProvider,
     ILogger<PayoutReconciliationWorker> logger)
-    : PollingWorker<PayoutReconciliationWorkerService>(service, timeProvider, logger)
+    : PollingWorker<IPayoutReconciliationWorkerService>(service, timeProvider, logger)
 {
     protected override bool Enabled => options.Value.Enabled;
 

@@ -20,14 +20,3 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.HasIndex(x => x.TenantId);
     }
 }
-
-internal sealed class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMessage>
-{
-    public void Configure(EntityTypeBuilder<InboxMessage> builder)
-    {
-        builder.ToTable("inbox_messages");
-        builder.HasKey(x => new { x.MessageId, x.ConsumerName });
-        builder.Property(x => x.ConsumerName).HasMaxLength(128);
-        builder.HasIndex(x => x.TenantId);
-    }
-}

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Tenancy;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Api.Middleware;
 

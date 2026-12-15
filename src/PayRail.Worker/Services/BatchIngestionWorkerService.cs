@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Ingestion;
 using PayRail.Domain.Batches;
+using PayRail.Application.Tenancy;
 
 namespace PayRail.Worker.Services;
 
@@ -18,7 +18,7 @@ namespace PayRail.Worker.Services;
 public sealed class BatchIngestionWorkerService(
     IServiceScopeFactory scopeFactory,
     IOptions<IngestionWorkerOptions> options,
-    ILogger<BatchIngestionWorkerService> logger) : IWorkerService
+    ILogger<BatchIngestionWorkerService> logger) : IBatchIngestionWorkerService
 {
     private static readonly BatchStatus[] WaitingForIngestion = [BatchStatus.Uploaded, BatchStatus.Ingesting];
 
