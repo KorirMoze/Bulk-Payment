@@ -32,8 +32,19 @@ dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<your
 # then point migrations (owner) and the app (payrail_app, never a superuser: it would bypass RLS) at it:
 dotnet user-secrets set "ConnectionStrings:PayRailAdmin" "Host=localhost;Port=5432;Database=<db>;Username=postgres;Password=<pw>" --project src/PayRail.Api
 dotnet user-secrets set "ConnectionStrings:PayRail" "Host=localhost;Port=5432;Database=<db>;Username=payrail_app;Password=<app-password>" --project src/PayRail.Api
-dotnet run --project src/PayRail.Api       # http://localhost:5080, migrates + seeds a dev account
 ```
+
+PayRail runs as **two processes**. Start both, in two terminals (or with F5 on each project):
+
+```bash
+dotnet run --project src/PayRail.Api       # 1. web API on http://localhost:5080: migrates + seeds a dev account
+dotnet run --project src/PayRail.Worker    # 2. background worker: ingests files and pays them out
+```
+
+The API only accepts work. Without the worker, an uploaded batch stays `Uploaded`. Both projects share the same
+user-secrets, so the connection strings above serve both. Uploaded files go to `.data/storage` in the repo, a folder
+both processes read. With containers: `docker compose --profile app up -d` starts `api` and `worker`, and
+`--scale worker=3` runs more workers.
 
 Development config seeds tenant `11111111-…` (API key `dev-tenant-key`) with account
 `22222222-2222-2222-2222-222222222222` holding KES 5,000,000.

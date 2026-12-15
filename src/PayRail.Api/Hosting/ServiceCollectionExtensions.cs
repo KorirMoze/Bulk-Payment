@@ -1,30 +1,27 @@
 using System.Text.Json.Serialization;
 using IdempotentShield.AspNetCore;
-using OpenTelemetry;
 using OpenTelemetry.Metrics;
-using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using PayRail.Api.Middleware;
 using PayRail.Api.OpenApi;
 using PayRail.Application.Abstractions.Tenancy;
-using PayRail.Infrastructure.Observability;
 using StackExchange.Redis;
 
 namespace PayRail.Api.Hosting;
 
-/// <summary>API-layer service registrations. Application and Infrastructure register themselves.</summary>
+/// <summary>
+/// Everything that makes this process a web API. Application and Infrastructure register themselves; logging and
+/// telemetry come from the shared <c>AddPayRailObservability</c>.
+/// </summary>
 internal static class ServiceCollectionExtensions
 {
-    /// <summary>OpenTelemetry <c>service.name</c> for traces, metrics and logs.</summary>
-    public const string ServiceName = "payrail-bulk-payout-engine";
-
     public static IServiceCollection AddPayRailApi(this IServiceCollection services, IConfiguration configuration) =>
         services
             .AddPayRailHttp()
             .AddPayRailOpenApi()
             .AddPayRailEdge(configuration)
             .AddPayRailHealthChecks()
-            .AddPayRailTelemetry(configuration);
+            .AddPayRailHttpTelemetry();
 
     /// <summary>Controllers, clock, RFC 9457 ProblemDetails with correlation id, and enum-as-string JSON.</summary>
     private static IServiceCollection AddPayRailHttp(this IServiceCollection services)
@@ -77,26 +74,12 @@ internal static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Traces and metrics; OTLP export only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set.</summary>
-    private static IServiceCollection AddPayRailTelemetry(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>Adds incoming-request spans and metrics on top of the shared telemetry setup.</summary>
+    private static IServiceCollection AddPayRailHttpTelemetry(this IServiceCollection services)
     {
-        var telemetry = services.AddOpenTelemetry()
-            .ConfigureResource(r => r.AddService(ServiceName))
-            .WithTracing(t => t
-                .AddSource(PayRailTelemetry.SourceName)
-                .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation())
-            .WithMetrics(m => m
-                .AddMeter(PayRailTelemetry.SourceName)
-                .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation()
-                .AddRuntimeInstrumentation());
-
-        if (!string.IsNullOrWhiteSpace(configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
-        {
-            telemetry.UseOtlpExporter();
-        }
-
+        services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation())
+            .WithMetrics(metrics => metrics.AddAspNetCoreInstrumentation());
         return services;
     }
 }

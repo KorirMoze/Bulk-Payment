@@ -7,14 +7,19 @@ using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Reconciliation;
 using PayRail.Infrastructure.Observability;
 
-namespace PayRail.Infrastructure.Workers;
+namespace PayRail.Worker.Jobs;
 
-/// <summary>Finds items stuck in Processing (system scope) and reconciles each in its tenant scope (§4.3).</summary>
-internal sealed class PayoutReconciliationWorker(
+/// <summary>
+/// Follows up on payouts whose outcome is unclear (§4.3). On each poll it finds items stuck in <c>Processing</c>
+/// longer than <c>Reconciliation:StuckThreshold</c> and asks the provider what happened. A clear answer stages the
+/// succeeded or failed event. Anything still unknown after <c>Reconciliation:MaxAge</c> raises an alert for a human.
+/// It never fails an item on a guess.
+/// </summary>
+internal sealed class PayoutReconciliationJob(
     IServiceScopeFactory scopeFactory,
     IOptions<ReconciliationOptions> options,
     TimeProvider timeProvider,
-    ILogger<PayoutReconciliationWorker> logger) : BackgroundService
+    ILogger<PayoutReconciliationJob> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

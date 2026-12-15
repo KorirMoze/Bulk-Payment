@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using PayRail.Application.Abstractions.Storage;
 
@@ -8,7 +9,11 @@ public sealed class FileStorageOptions
 {
     public const string SectionName = "FileStorage";
 
-    /// <summary>Root directory for uploaded files. Must be shared storage when running more than one instance.</summary>
+    /// <summary>
+    /// Folder for uploaded payout files. The API writes here and the worker reads here, so both must resolve to the
+    /// same folder. A relative path is resolved against the app's content root (the project folder when run locally).
+    /// In containers use an absolute path on a shared volume.
+    /// </summary>
     public string RootPath { get; set; } = "storage";
 }
 
@@ -16,9 +21,9 @@ public sealed class FileStorageOptions
 /// Local-disk storage for uploaded payout files.
 /// TODO(decision): multi-instance deployments need shared blob storage (e.g. Azure Blob) behind <see cref="IFileStorage"/>.
 /// </summary>
-internal sealed partial class LocalFileStorage(IOptions<FileStorageOptions> options) : IFileStorage
+internal sealed partial class LocalFileStorage(IOptions<FileStorageOptions> options, IHostEnvironment environment) : IFileStorage
 {
-    private readonly string _root = Path.GetFullPath(options.Value.RootPath);
+    private readonly string _root = Path.GetFullPath(options.Value.RootPath, environment.ContentRootPath);
 
     public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
     {

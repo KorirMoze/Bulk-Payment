@@ -5,6 +5,7 @@
     <Project Path="src/PayRail.Application/PayRail.Application.csproj" />
     <Project Path="src/PayRail.Infrastructure/PayRail.Infrastructure.csproj" />
     <Project Path="src/PayRail.Api/PayRail.Api.csproj" />
+    <Project Path="src/PayRail.Worker/PayRail.Worker.csproj" />
     <Project Path="src/IdempotentShield.AspNetCore/IdempotentShield.AspNetCore.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -7,24 +7,16 @@ using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Batches;
 using PayRail.Domain.Batches;
 
-namespace PayRail.Infrastructure.Workers;
+namespace PayRail.Worker.Jobs;
 
-public sealed class FinalizerWorkerOptions
-{
-    public const string SectionName = "Workers:Finalizer";
-
-    public bool Enabled { get; set; } = true;
-
-    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
-
-    public int BatchesPerPoll { get; set; } = 100;
-}
-
-/// <summary>Periodically finalizes <c>Processing</c> batches whose items are all terminal.</summary>
-internal sealed class BatchFinalizerWorker(
+/// <summary>
+/// Closes batches. Once every item of a <c>Processing</c> batch has succeeded or failed, the batch becomes
+/// <c>Completed</c>, <c>PartiallyFailed</c> or <c>Failed</c>. Item consumers never touch the batch row (§3.3).
+/// </summary>
+internal sealed class BatchFinalizerJob(
     IServiceScopeFactory scopeFactory,
-    IOptions<FinalizerWorkerOptions> options,
-    ILogger<BatchFinalizerWorker> logger) : BackgroundService
+    IOptions<FinalizerJobOptions> options,
+    ILogger<BatchFinalizerJob> logger) : BackgroundService
 {
     private static readonly BatchStatus[] Processing = [BatchStatus.Processing];
 

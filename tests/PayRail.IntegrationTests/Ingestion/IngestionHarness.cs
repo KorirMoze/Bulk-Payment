@@ -18,7 +18,7 @@ public sealed class IngestionHarness : IAsyncDisposable
     {
         _services = postgres.BuildServices(services =>
         {
-            services.AddPayRailApplication();
+            services.AddPayRailPayoutProcessing();
             services.AddSingleton<IFileStorage>(Storage);
         });
     }

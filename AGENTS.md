@@ -43,7 +43,8 @@ PayRail.BulkPayoutEngine/
 │   ├── PayRail.Domain/                       # Aggregates, entities, value objects, DomainException
 │   ├── PayRail.Application/                  # Handlers, chunk processor, saga consumers, ports
 │   ├── PayRail.Infrastructure/               # EF Core (Npgsql), outbox worker, Redis, broker, provider adapters
-│   ├── PayRail.Api/                          # Controllers, contract DTOs, IdempotentShield, ProblemDetails, OpenTelemetry
+│   ├── PayRail.Api/                          # Web process: controllers, contract DTOs, IdempotentShield, ProblemDetails
+│   ├── PayRail.Worker/                       # Background process: ingestion, outbox, saga consumers, reconciliation, finalizer
 │   └── IdempotentShield.AspNetCore/          # In-repo edge idempotency + HMAC webhook verification (no public package)
 └── tests/
     ├── PayRail.Domain.Tests/                 # Pure unit tests (no mocks, no DB)
@@ -59,6 +60,9 @@ PayRail.BulkPayoutEngine/
 | `PayRail.Application` | `Domain`, `Contracts`, `Microsoft.Extensions.Logging.Abstractions` |
 | `PayRail.Infrastructure` | `Application`, `Domain`, `Contracts` |
 | `PayRail.Api` | `Application`, `Infrastructure`, `Contracts`, `IdempotentShield.AspNetCore` |
+| `PayRail.Worker` | `Application`, `Infrastructure` (no ASP.NET Core, no HTTP endpoints) |
+
+**Two processes.** `PayRail.Api` handles HTTP only. It writes batches and outbox rows and never runs background work. `PayRail.Worker` runs every `BackgroundService`: ingestion, outbox dispatcher, saga consumers, reconciliation and finalizer. They share the database and the uploaded-file store. Each background job has an `Enabled` switch, so worker deployments can be split by job. Every job must stay safe to run as several copies at once (§1.4).
 
 **Consequence:** `Application` must not reference EF Core or Npgsql types (`DbUpdateException`, `DbUpdateConcurrencyException`, `ChangeTracker`, `PostgresException`). `Application` defines ports such as `IUnitOfWork` and the exceptions `ConcurrencyConflictException` and `DuplicateKeyException`. `Infrastructure` translates provider errors into them: SQLSTATE `23505` becomes `DuplicateKeyException`, and an `xmin` conflict becomes `ConcurrencyConflictException`. The unit-of-work implementation clears the change tracker.
 

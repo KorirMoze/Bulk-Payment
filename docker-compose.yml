@@ -1,7 +1,7 @@
 # Local infrastructure for PayRail.BulkPayoutEngine.
 #   docker compose up -d                       # Postgres, RabbitMQ, Seq (uses your existing Redis on localhost:6379)
 #   docker compose --profile redis up -d       # ...plus a bundled Redis, if you don't already run one
-#   docker compose --profile app up -d         # ...plus the API container
+#   docker compose --profile app up -d         # ...plus the API and Worker containers
 # Redis connection for the API container: PAYRAIL_REDIS (default host.docker.internal:6379), e.g.
 #   PAYRAIL_REDIS="host.docker.internal:6379,password=..." docker compose --profile app up -d
 name: payrail
@@ -50,24 +50,41 @@ services:
       SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
     ports: ["5341:80"]
 
+  # Web API: HTTP only. Applies migrations on startup (Development) and writes batches + outbox rows.
   api:
     profiles: ["app"]
-    build: .
+    build: { context: ., target: api }
     depends_on:
       postgres: { condition: service_healthy }
-      rabbitmq: { condition: service_healthy }
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__PayRail: Host=postgres;Database=payrail;Username=payrail_app;Password=payrail_app_dev
       ConnectionStrings__PayRailAdmin: Host=postgres;Database=payrail;Username=postgres;Password=postgres
       ConnectionStrings__Redis: ${PAYRAIL_REDIS:-host.docker.internal:6379}
-      Messaging__RabbitMq__ConnectionString: amqp://guest:guest@rabbitmq:5672/
       FileStorage__RootPath: /data/storage
       OTEL_EXPORTER_OTLP_ENDPOINT: http://seq/ingest/otlp
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["5080:8080"]
+    volumes:
+      - payout-files:/data/storage
+
+  # Background worker: ingestion, outbox, saga consumers, reconciliation, finalizer.
+  # Scale it on its own: docker compose --profile app up -d --scale worker=3
+  worker:
+    profiles: ["app"]
+    build: { context: ., target: worker }
+    depends_on:
+      api: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__PayRail: Host=postgres;Database=payrail;Username=payrail_app;Password=payrail_app_dev
+      Messaging__RabbitMq__ConnectionString: amqp://guest:guest@rabbitmq:5672/
+      FileStorage__RootPath: /data/storage
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://seq/ingest/otlp
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     volumes:
       - payout-files:/data/storage
 

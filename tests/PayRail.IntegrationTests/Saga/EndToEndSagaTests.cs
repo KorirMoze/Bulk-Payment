@@ -1,16 +1,15 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using PayRail.Application;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Storage;
 using PayRail.Domain.Accounts;
 using PayRail.Domain.Batches;
 using PayRail.Domain.Common;
-using PayRail.Infrastructure;
 using PayRail.Infrastructure.Providers;
 using PayRail.IntegrationTests.Infrastructure;
 using PayRail.IntegrationTests.Ingestion;
+using PayRail.Worker;
 
 namespace PayRail.IntegrationTests.Saga;
 
@@ -42,9 +41,7 @@ public sealed class EndToEndSagaTests(PostgresFixture postgres, RabbitMqFixture 
             ["Providers:ChaosMock:Seed"] = "42",
             ["Providers:ChaosMock:MaxLatency"] = "00:00:00.005",
         }.Concat(chaos).ToDictionary());
-        builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddPayRailApplication();
-        builder.Services.AddPayRailInfrastructure(builder.Configuration);
+        builder.Services.AddPayRailWorker(builder.Configuration);   // exactly what PayRail.Worker runs
         builder.Services.AddSingleton<IFileStorage>(storage);
         var host = builder.Build();
         await host.StartAsync(Ct);

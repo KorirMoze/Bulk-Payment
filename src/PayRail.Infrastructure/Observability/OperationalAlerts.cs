@@ -4,7 +4,7 @@ using PayRail.Application.Abstractions.Operations;
 namespace PayRail.Infrastructure.Observability;
 
 /// <summary>Alerts surface as critical logs (routed to paging) and the <c>payrail.items.stuck_processing</c> counter.</summary>
-internal sealed class OperationalAlerts(ILogger<OperationalAlerts> logger) : IOperationalAlerts
+public sealed class OperationalAlerts(ILogger<OperationalAlerts> logger) : IOperationalAlerts
 {
     public void PayoutNeedsManualReview(Guid tenantId, Guid payoutItemId, TimeSpan age, string reason)
     {

@@ -7,16 +7,16 @@ using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Ingestion;
 using PayRail.Domain.Batches;
 
-namespace PayRail.Infrastructure.Workers;
+namespace PayRail.Worker.Jobs;
 
 /// <summary>
 /// Picks up batches in <c>Uploaded</c> or <c>Ingesting</c> and ingests them. A batch left in <c>Ingesting</c>
 /// by a crashed process is simply ingested again from byte 0; committed chunks are skipped (§5.3).
 /// </summary>
-internal sealed class BatchIngestionWorker(
+internal sealed class BatchIngestionJob(
     IServiceScopeFactory scopeFactory,
-    IOptions<IngestionWorkerOptions> options,
-    ILogger<BatchIngestionWorker> logger) : BackgroundService
+    IOptions<IngestionJobOptions> options,
+    ILogger<BatchIngestionJob> logger) : BackgroundService
 {
     private static readonly BatchStatus[] Ingestable = [BatchStatus.Uploaded, BatchStatus.Ingesting];
 

@@ -12,6 +12,7 @@
 | 2026-12-15 | `IdempotentShield.AspNetCore` is an **in-repo project**. | No such package exists on nuget.org; same name so a package can replace it. |
 | 2026-12-15 | Tests run on **Microsoft.Testing.Platform** (xunit.v3). | VSTest is no longer supported by `dotnet test` on .NET 10+ SDKs. |
 | 2026-12-15 | **Controllers instead of Minimal APIs** at the HTTP edge. | Team preference. AGENTS.md §7.1 updated. Same routes, DTOs, guards and ProblemDetails. |
+| 2026-12-15 | **Separate `PayRail.Worker` process** for all background work. | The API is web-only. Each can be scaled and deployed on its own. |
 
 ## 2. Domain model
 
@@ -387,10 +388,16 @@ Rules:
 
 ### Composition root
 
-`Program.cs` only composes: `AddPayRailApplication()` → `AddPayRailInfrastructure(config)` → `AddPayRailApi(config)`,
-then `PrepareDatabaseAsync()`, `UsePayRailPipeline()` and `MapPayRailEndpoints()` (docs, health checks, `MapControllers()`). The API registrations (HTTP and
-ProblemDetails, OpenAPI, edge, health checks, telemetry) and the startup, middleware and route code live in
-`PayRail.Api/Hosting/`.
+`Program.cs` only composes:
+
+1. `AddPayRailObservability("payrail-api")`
+2. `AddPayRailRequestHandlers()`
+3. `AddPayRailDataStores(config)`
+4. `AddPayRailApi(config)`
+
+Then it calls `PrepareDatabaseAsync()`, `UsePayRailPipeline()` and `MapPayRailEndpoints()` (docs, health checks,
+`MapControllers()`). The API-only registrations live in `PayRail.Api/Hosting/`: HTTP and ProblemDetails, OpenAPI,
+the idempotency edge, health checks, request logging and ASP.NET Core telemetry. See §10 for the worker.
 
 ### Pipeline order
 
@@ -444,7 +451,7 @@ error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug 
 
 #### Logging (Serilog)
 
-`PayRail.Api/Hosting/LoggingExtensions.cs` sets up logging for the API host and the workers it runs.
+`PayRail.Infrastructure/Observability/ObservabilitySetup.cs` sets up logging, tracing and metrics the same way for both processes. They appear as `payrail-api` and `payrail-worker` (namespace `payrail`). Request logging is API-only (`PayRail.Api/Hosting/RequestLoggingExtensions.cs`).
 
 * **Levels:** the `Serilog` section in appsettings (`MinimumLevel.Default` plus overrides such as
   `Microsoft.AspNetCore`, `Microsoft.EntityFrameworkCore` and `Polly`). Sinks are wired in code.
@@ -471,15 +478,17 @@ error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug 
 
   This correlates the workers' logs without any Serilog-specific code in Application or Infrastructure. Those layers
   still depend only on `ILogger<T>`.
-* **Startup failures:** these are logged as Fatal by a plain console logger in `Program.cs`. The host uses its own
-  logger (`preserveStaticLogger`), so parallel test hosts never share a static one.
+* **Startup failures:** these are logged as Fatal by a plain console logger in each `Program.cs`. For example, a
+  missing or empty `ConnectionStrings:PayRail` stops the process straight away instead of retrying in a loop. Each host
+  uses its own logger (`preserveStaticLogger`), so parallel test hosts never share a static one.
 
 ## 9. Local runtime & operations
 
 * `docker-compose.yml`: Postgres 17 (init script creates `payrail_app NOSUPERUSER NOBYPASSRLS` with default
   privileges), RabbitMQ 4 (management UI on 15672), Seq as the OTLP sink. **Redis is not started by default**:
-  the local setup reuses an existing Redis on `localhost:6379`. The bundled one is behind `--profile redis`. The API
-  container (`--profile app`) reads `PAYRAIL_REDIS`.
+  the local setup reuses an existing Redis on `localhost:6379`. The bundled one is behind `--profile redis`. `--profile app`
+  adds the `api` and `worker` containers (one Dockerfile, `--target api|worker`), which share the `payout-files` volume.
+  The API container reads `PAYRAIL_REDIS`; the worker doesn't use Redis.
 * Credentials that must not be committed (for example an existing Redis password) go in user-secrets or environment
   variables.
 * Migrations need an owner connection (`ConnectionStrings:PayRailAdmin`). `Database:MigrateOnStartup` is for
@@ -497,3 +506,79 @@ error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug 
 Clients generate a new random multipart boundary on every retry. So `IdempotentShield` hashes multipart bodies part by
 part (content-disposition, content type, content, all length-prefixed) rather than as raw bytes. Otherwise a genuine
 retry would look like a different payload (`422`).
+
+## 10. Processes: API and Worker
+
+PayRail runs as two processes that share one database and one folder of uploaded files.
+
+| | `PayRail.Api` | `PayRail.Worker` |
+| :--- | :--- | :--- |
+| Job | Accept batches and webhooks, answer queries | Move the money |
+| Talks to | PostgreSQL, Redis (idempotency), file store | PostgreSQL, broker, payout provider, file store |
+| Runs background work | Never | Always |
+| Scales with | HTTP traffic | Batch volume and payout throughput |
+| Image | `--target api` (aspnet runtime) | `--target worker` (plain .NET runtime) |
+
+### How a batch crosses the two processes
+
+```text
+ API                                 database                        Worker
+ ───                                 ────────                        ──────
+ POST /upload ──► file + batch row ─► payout_batches (Uploaded) ──►  BatchIngestionJob
+                                                                        │ items, reservations,
+                                     outbox_messages ◄──────────────────┘ outbox rows
+                                           │
+                                           └────────────────────────► OutboxDispatcher ──► broker
+                                                                                             │
+                                     payout_items ◄── settle / compensate ◄── saga consumers ◄┘
+                                           ▲
+                                           └──── PayoutReconciliationJob (unclear outcomes)
+ GET /payout-batches/{id} ◄───────── payout_batches ◄────────────── BatchFinalizerJob
+```
+
+The processes never call each other. Everything passes through committed database rows, plus the broker inside the
+worker. Either one can restart at any moment without losing work.
+
+### What the worker runs (`PayRail.Worker/WorkerSetup.cs`)
+
+```csharp
+services
+    .AddPayRailPayoutProcessing()                  // use cases: ingest, pay, reconcile, finalize
+    .AddPayRailDataStores(configuration)           // PostgreSQL + uploaded files (shared with the API)
+    .AddPayRailPaymentProviders(configuration)     // the payout rail
+    .AddPayRailMessaging(configuration)            // outbox dispatcher + saga consumers
+    .AddPayoutJobs(configuration);                 // ingestion, reconciliation, finalizer (Jobs/)
+```
+
+| Background job | Where | Switch |
+| :--- | :--- | :--- |
+| `BatchIngestionJob` | `PayRail.Worker/Jobs/` | `Workers:Ingestion:Enabled` |
+| `OutboxDispatcherWorker` | `PayRail.Infrastructure/Messaging/` (broker plumbing) | `Outbox:Enabled` |
+| RabbitMQ / Service Bus consumer host | `PayRail.Infrastructure/Messaging/` | `Messaging:ConsumersEnabled` |
+| `PayoutReconciliationJob` | `PayRail.Worker/Jobs/` | `Reconciliation:Enabled` |
+| `BatchFinalizerJob` | `PayRail.Worker/Jobs/` | `Workers:Finalizer:Enabled` |
+
+All jobs are safe to run as several copies at once:
+
+* the outbox is claimed with `FOR UPDATE SKIP LOCKED`;
+* consumers deduplicate through `inbox_messages`;
+* chunk, item and event ids are deterministic;
+* the finalizer and reconciliation are idempotent.
+
+So `--scale worker=3` is safe. The switches let you split the work, for example one deployment with only consumers and
+another with only ingestion.
+
+### Shared configuration
+
+* `ConnectionStrings:PayRail`: both processes, as `payrail_app`. Only the API has `PayRailAdmin`, for migrations in
+  Development.
+* `FileStorage:RootPath`: must point at the same folder in both. Relative paths resolve against each app's content
+  root: locally both use `../../.data/storage` (repo `.data/storage`), and in containers the `payout-files` volume.
+* User-secrets: both projects use the same `UserSecretsId`, so one `dotnet user-secrets set` serves both.
+
+### Tests
+
+* `EndToEndSagaTests` build their host with `AddPayRailWorker`, exactly what `PayRail.Worker` runs.
+* `PayRailApiFactory` adds `AddPayRailWorker` to the test API host, so API tests can watch a batch get ingested and
+  finalized. In production the two stay separate.
+

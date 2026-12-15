@@ -1,36 +1,58 @@
 using Microsoft.Extensions.DependencyInjection;
-using PayRail.Application.Abstractions.Messaging;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PayRail.Application.Abstractions.Handlers;
+using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Batches;
 using PayRail.Application.Batches.Create;
-using PayRail.Application.Queries;
-using PayRail.Application.Webhooks;
 using PayRail.Application.Ingestion;
 using PayRail.Application.Payouts;
+using PayRail.Application.Queries;
 using PayRail.Application.Reconciliation;
+using PayRail.Application.Webhooks;
 using PayRail.Contracts;
 
 namespace PayRail.Application;
 
+/// <summary>
+/// The application's use cases, grouped by the process that runs them. Everything is registered explicitly:
+/// no assembly scanning, no mediator. Both methods are safe to call in the same container (tests do).
+/// </summary>
 public static class DependencyInjection
 {
-    /// <summary>Explicit registrations: no assembly scanning, no mediator.</summary>
-    public static IServiceCollection AddPayRailApplication(this IServiceCollection services)
+    /// <summary>
+    /// What the <b>API</b> does when a request arrives: create a batch, accept a provider webhook, answer queries.
+    /// </summary>
+    public static IServiceCollection AddPayRailRequestHandlers(this IServiceCollection services)
     {
-        services.AddSingleton<IBulkPayoutStreamReader, CsvPayoutStreamReader>();
-        services.AddScoped<BatchIngestionService>();
-        services.AddScoped<BatchFinalizer>();
-        services.AddScoped<PayoutReconciliationService>();
+        services.TryAddScoped<ICommandHandler<CreatePayoutBatchCommand, CreatePayoutBatchResult>, CreatePayoutBatchHandler>();
+        services.TryAddScoped<ICommandHandler<ProviderWebhookCommand, ProviderWebhookOutcome>, ProviderWebhookHandler>();
 
-        services.AddScoped<ICommandHandler<CreatePayoutBatchCommand, CreatePayoutBatchResult>, CreatePayoutBatchHandler>();
-        services.AddScoped<ICommandHandler<ProviderWebhookCommand, ProviderWebhookOutcome>, ProviderWebhookHandler>();
-        services.AddScoped<IQueryHandler<GetPayoutBatchQuery, PayoutBatchView>, GetPayoutBatchHandler>();
-        services.AddScoped<IQueryHandler<ListPayoutItemsQuery, Page<PayoutItemView>>, ListPayoutItemsHandler>();
-        services.AddScoped<IQueryHandler<GetFundingAccountQuery, FundingAccountView>, GetFundingAccountHandler>();
+        services.TryAddScoped<IQueryHandler<GetPayoutBatchQuery, PayoutBatchView>, GetPayoutBatchHandler>();
+        services.TryAddScoped<IQueryHandler<ListPayoutItemsQuery, Page<PayoutItemView>>, ListPayoutItemsHandler>();
+        services.TryAddScoped<IQueryHandler<GetFundingAccountQuery, FundingAccountView>, GetFundingAccountHandler>();
+        return services;
+    }
 
-        services.AddScoped<IIntegrationEventConsumer<PayoutItemRequestedEvent>, PayoutDisbursementConsumer>();
-        services.AddScoped<IIntegrationEventConsumer<PayoutItemSucceededEvent>, PayoutSettlementConsumer>();
-        services.AddScoped<IIntegrationEventConsumer<PayoutItemFailedEvent>, PayoutCompensationConsumer>();
+    /// <summary>
+    /// What the <b>worker</b> does in the background, in the order money moves:
+    /// ingest the file → pay each item (saga consumers) → resolve unclear outcomes → close the batch.
+    /// </summary>
+    public static IServiceCollection AddPayRailPayoutProcessing(this IServiceCollection services)
+    {
+        // 1. Ingestion: stream the CSV, reserve funds chunk by chunk (§5).
+        services.TryAddSingleton<IBulkPayoutStreamReader, CsvPayoutStreamReader>();
+        services.TryAddScoped<BatchIngestionService>();
+
+        // 2. Saga consumers: disburse, then settle or compensate (§4).
+        services.TryAddScoped<IIntegrationEventConsumer<PayoutItemRequestedEvent>, PayoutDisbursementConsumer>();
+        services.TryAddScoped<IIntegrationEventConsumer<PayoutItemSucceededEvent>, PayoutSettlementConsumer>();
+        services.TryAddScoped<IIntegrationEventConsumer<PayoutItemFailedEvent>, PayoutCompensationConsumer>();
+
+        // 3. Reconciliation: ask the provider about items stuck in Processing (§4.3).
+        services.TryAddScoped<PayoutReconciliationService>();
+
+        // 4. Finalization: mark the batch Completed / PartiallyFailed / Failed.
+        services.TryAddScoped<BatchFinalizer>();
         return services;
     }
 }

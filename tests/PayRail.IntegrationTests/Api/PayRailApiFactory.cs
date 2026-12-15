@@ -6,6 +6,7 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Domain.Accounts;
 using PayRail.Domain.Common;
 using PayRail.IntegrationTests.Infrastructure;
+using PayRail.Worker;
 
 namespace PayRail.IntegrationTests.Api;
 
@@ -61,6 +62,10 @@ public sealed class PayRailApiFactory(string db, string redis, string rabbit) : 
         }
 
         builder.UseEnvironment("Testing");
+
+        // In production the worker is its own process. Here it runs inside the test host, so a test can upload a
+        // file and watch the batch get ingested and finalized. Saga consumers stay off (see settings above).
+        builder.ConfigureServices((context, services) => services.AddPayRailWorker(context.Configuration));
     }
 
     public HttpClient ClientFor(string apiKey)

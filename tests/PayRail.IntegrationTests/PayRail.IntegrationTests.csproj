@@ -19,5 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PayRail.Infrastructure\PayRail.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\PayRail.Api\PayRail.Api.csproj" />
+    <ProjectReference Include="..\..\src\PayRail.Worker\PayRail.Worker.csproj" />
   </ItemGroup>
 </Project>

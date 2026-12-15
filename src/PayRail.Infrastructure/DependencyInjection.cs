@@ -1,54 +1,69 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PayRail.Application.Abstractions.Messaging;
-using PayRail.Application.Abstractions.Operations;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Application.Abstractions.Storage;
-using PayRail.Application.Reconciliation;
 using PayRail.Infrastructure.Messaging;
 using PayRail.Infrastructure.Messaging.AzureServiceBus;
 using PayRail.Infrastructure.Messaging.RabbitMq;
-using PayRail.Infrastructure.Observability;
 using PayRail.Infrastructure.Persistence;
 using PayRail.Infrastructure.Providers;
 using PayRail.Infrastructure.Storage;
-using PayRail.Infrastructure.Workers;
 
 namespace PayRail.Infrastructure;
 
+/// <summary>
+/// Adapters to the outside world, grouped so each host reads as a list of what it talks to:
+/// <code>
+/// API     → AddPayRailDataStores
+/// Worker  → AddPayRailDataStores, AddPayRailPaymentProviders, AddPayRailMessaging
+/// </code>
+/// </summary>
 public static class DependencyInjection
 {
-    public static IServiceCollection AddPayRailInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// Shared by the API and the worker: PostgreSQL (repositories, outbox, inbox, tenancy) and storage for uploaded
+    /// payout files. Both processes must point <c>FileStorage:RootPath</c> at the same place.
+    /// </summary>
+    public static IServiceCollection AddPayRailDataStores(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("PayRail")
-            ?? throw new InvalidOperationException("Connection string 'PayRail' is not configured.");
+        // Fail at startup, not in a retry loop later: an empty value (the appsettings.json placeholder) counts as missing.
+        var connectionString = configuration.GetConnectionString("PayRail") is { } value && !string.IsNullOrWhiteSpace(value)
+            ? value
+            : throw new InvalidOperationException("Connection string 'PayRail' is not configured.");
 
         services.AddPayRailPersistence(connectionString);
 
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
-
-        services.AddPayRailMessaging(configuration);
-        services.AddPayRailProviders(configuration);
-        services.AddPayRailWorkers(configuration);
+        services.TryAddSingleton<IFileStorage, LocalFileStorage>();
         return services;
     }
 
+    /// <summary>
+    /// The message broker (RabbitMQ locally, Azure Service Bus in production) and the two background loops that use it:
+    /// <list type="bullet">
+    /// <item><b>Outbox dispatcher</b>: publishes committed outbox rows to the broker. The only code that publishes
+    /// (§1.3). Switch: <c>Outbox:Enabled</c>.</item>
+    /// <item><b>Consumer host</b>: receives events and runs the saga consumers (disburse, settle, compensate).
+    /// Switch: <c>Messaging:ConsumersEnabled</c>.</item>
+    /// </list>
+    /// </summary>
     public static IServiceCollection AddPayRailMessaging(this IServiceCollection services, IConfiguration configuration)
     {
-        var section = configuration.GetSection(MessagingOptions.SectionName);
-        services.Configure<MessagingOptions>(section);
+        var messaging = configuration.GetSection(MessagingOptions.SectionName).Get<MessagingOptions>() ?? new MessagingOptions();
+        services.Configure<MessagingOptions>(configuration.GetSection(MessagingOptions.SectionName));
         services.Configure<OutboxOptions>(configuration.GetSection(OutboxOptions.SectionName));
-        services.AddScoped<OutboxDispatcher>();
-        services.AddHostedService<OutboxDispatcherWorker>();
-        services.AddSingleton<InboundMessageDispatcher>();
 
-        var messaging = section.Get<MessagingOptions>() ?? new MessagingOptions();
+        services.TryAddScoped<OutboxDispatcher>();
+        services.TryAddSingleton<InboundMessageDispatcher>();
+        services.AddHostedService<OutboxDispatcherWorker>();
+
         switch (messaging.Broker)
         {
             case BrokerKind.RabbitMq:
-                services.AddSingleton<RabbitMqConnectionProvider>();
-                services.AddSingleton<IMessageBrokerPublisher, RabbitMqPublisher>();
+                services.TryAddSingleton<RabbitMqConnectionProvider>();
+                services.TryAddSingleton<IMessageBrokerPublisher, RabbitMqPublisher>();
                 if (messaging.ConsumersEnabled)
                 {
                     services.AddHostedService<RabbitMqConsumerHost>();
@@ -56,8 +71,8 @@ public static class DependencyInjection
 
                 break;
             case BrokerKind.AzureServiceBus:
-                services.AddSingleton<ServiceBusClientProvider>();
-                services.AddSingleton<IMessageBrokerPublisher, AzureServiceBusPublisher>();
+                services.TryAddSingleton<ServiceBusClientProvider>();
+                services.TryAddSingleton<IMessageBrokerPublisher, AzureServiceBusPublisher>();
                 if (messaging.ConsumersEnabled)
                 {
                     services.AddHostedService<AzureServiceBusConsumerHost>();
@@ -72,26 +87,27 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Registers the active rail (<c>Providers:Active</c>). Multi-provider routing is Phase 2 (§11.5.3).
+    /// The payout rail selected by <c>Providers:Active</c>: <c>chaos-mock</c> (local), <c>mobile-money</c> or
+    /// <c>bank-transfer</c>. Multi-provider routing is Phase 2 (§11.5.3).
     /// </summary>
-    public static IServiceCollection AddPayRailProviders(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddPayRailPaymentProviders(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<ChaosMockProviderOptions>(configuration.GetSection(ChaosMockProviderOptions.SectionName));
-        services.AddSingleton<ChaosMockProvider>();
+        services.TryAddSingleton<ChaosMockProvider>();
 
         var active = configuration["Providers:Active"] ?? ChaosMockProvider.Code;
         switch (active)
         {
             case ChaosMockProvider.Code:
-                services.AddSingleton<IPayoutProviderAdapter>(sp => sp.GetRequiredService<ChaosMockProvider>());
+                services.TryAddSingleton<IPayoutProviderAdapter>(sp => sp.GetRequiredService<ChaosMockProvider>());
                 break;
             case MobileMoneyAdapter.Code:
                 services.AddProviderClient<MobileMoneyAdapter>(MobileMoneyAdapter.Code, Bind(configuration, "Providers:MobileMoney"));
-                services.AddTransient<IPayoutProviderAdapter>(sp => sp.GetRequiredService<MobileMoneyAdapter>());
+                services.TryAddTransient<IPayoutProviderAdapter>(sp => sp.GetRequiredService<MobileMoneyAdapter>());
                 break;
             case BankTransferAdapter.Code:
                 services.AddProviderClient<BankTransferAdapter>(BankTransferAdapter.Code, Bind(configuration, "Providers:BankTransfer"));
-                services.AddTransient<IPayoutProviderAdapter>(sp => sp.GetRequiredService<BankTransferAdapter>());
+                services.TryAddTransient<IPayoutProviderAdapter>(sp => sp.GetRequiredService<BankTransferAdapter>());
                 break;
             default:
                 throw new InvalidOperationException($"Unknown provider '{active}'.");
@@ -102,16 +118,4 @@ public static class DependencyInjection
 
     private static HttpProviderOptions Bind(IConfiguration configuration, string section) =>
         configuration.GetSection(section).Get<HttpProviderOptions>() ?? new HttpProviderOptions();
-
-    public static IServiceCollection AddPayRailWorkers(this IServiceCollection services, IConfiguration configuration)
-    {
-        services.Configure<IngestionWorkerOptions>(configuration.GetSection(IngestionWorkerOptions.SectionName));
-        services.AddHostedService<BatchIngestionWorker>();
-        services.Configure<FinalizerWorkerOptions>(configuration.GetSection(FinalizerWorkerOptions.SectionName));
-        services.AddHostedService<BatchFinalizerWorker>();
-        services.Configure<ReconciliationOptions>(configuration.GetSection(ReconciliationOptions.SectionName));
-        services.AddHostedService<PayoutReconciliationWorker>();
-        services.AddSingleton<IOperationalAlerts, OperationalAlerts>();
-        return services;
-    }
 }
