@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PayRail.Domain.Tests/PayRail.Domain.Tests.csproj" />
+    <Project Path="tests/PayRail.Application.Tests/PayRail.Application.Tests.csproj" />
     <Project Path="tests/PayRail.IntegrationTests/PayRail.IntegrationTests.csproj" />
   </Folder>
 </Solution>

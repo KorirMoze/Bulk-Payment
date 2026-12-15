@@ -16,7 +16,7 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215071550_RowLevelSecurityAndLedgerGuards";
+    public override string LastMigrationId => "20261215072014_AddBatchCorrelationId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -83,6 +83,10 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("CompletedOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("completed_on_utc");
+
+                b.Property<Guid>("CorrelationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("correlation_id");
 
                 b.Property<DateTime>("CreatedOnUtc")
                     .HasColumnType("timestamp with time zone")

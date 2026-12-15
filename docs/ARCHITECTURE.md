@@ -127,3 +127,44 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
 | `DbUpdateConcurrencyException` (`xmin`), `40001`, `40P01` | `ConcurrencyConflictException` |
 
 The unit of work clears the change tracker on both.
+
+## 4. Streaming chunked ingestion (§5)
+
+```mermaid
+sequenceDiagram
+    participant W as BatchIngestionWorker
+    participant S as BatchIngestionService
+    participant F as IFileStorage
+    participant DB as PostgreSQL
+    W->>DB: batches in Uploaded/Ingesting (system scope)
+    W->>S: IngestAsync(batchId) in tenant scope
+    S->>DB: Uploaded → Ingesting
+    S->>F: OpenReadAsync (byte 0, every run)
+    loop each Chunk(batch.ChunkSize) of IAsyncEnumerable rows
+        S->>DB: chunk id exists? → skip
+        S->>DB: BEGIN; per valid row ReserveFunds + PayoutItem + ReservationHold + PayoutItemRequestedEvent;<br/>invalid rows → Failed item; BulkImportChunk; COMMIT
+    end
+    S->>DB: CompleteIngestion(itemCount, reserved total from chunk rows)
+```
+
+* **Reader:** `CsvPayoutStreamReader` is a char-level RFC 4180 state machine. It handles quotes, `""`, embedded
+  commas and newlines, CRLF/LF and a BOM, and yields one row at a time. Header (case-insensitive, aliases allowed):
+  `recipient_identifier,amount,currency[,external_reference][,recipient_name]`. Amounts are parsed with
+  `NumberStyles.Number` + `InvariantCulture`, then rounded through `Money`. A field over 4,096 chars fails the file,
+  so a runaway quote cannot buffer the whole upload.
+* **Malformed rows** become `Failed` items (`INVALID_ROW`) with no reservation and never stop the batch.
+* **Reservations are per row** inside the chunk transaction. Each balance change gets its own `ReservationHold`
+  entry with exact after-balances. The chunk commits or rolls back as a unit, the same as a single
+  `ReserveFunds(chunkTotal)`.
+* **Idempotency:** chunk, item, ledger and event ids are deterministic. A committed chunk is skipped. A concurrent
+  duplicate fails on a primary key (`DuplicateKeyException`) and is a no-op once the chunk row is confirmed.
+  `xmin` conflicts with saga consumers on the account row are retried (5 attempts, jittered).
+* **Cross-chunk decisions are rebuilt on every run:** the insufficient-funds flag (loaded from existing
+  `INSUFFICIENT_FUNDS` items) and the set of external references already used.
+* **Insufficient funds** (open decision, default in code as `TODO(decision)`): after the first row that does not
+  fit, every remaining row fails with `INSUFFICIENT_FUNDS`. Earlier reservations stay and dispatch normally.
+* **Duplicate `external_reference`** within a batch: the first row keeps it, and later rows fail with
+  `DUPLICATE_EXTERNAL_REFERENCE`. Without this, the partial unique index would fail the whole chunk.
+* `BatchIngestionWorker` polls `Uploaded`/`Ingesting` batches. A batch stuck in `Ingesting` after a crash is
+  ingested again from byte 0.
+* `LocalFileStorage` keeps files on local disk. `TODO(decision)`: use blob storage for multi-instance deployments.

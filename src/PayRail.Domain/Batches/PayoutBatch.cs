@@ -24,6 +24,9 @@ public sealed class PayoutBatch : ITenantOwned
 
     public Guid SourceAccountId { get; init; }
 
+    /// <summary>Correlation id of the upload request; propagated to every event the batch produces.</summary>
+    public Guid CorrelationId { get; init; }
+
     public string FileName { get; init; }
 
     public string StorageKey { get; init; }
@@ -59,6 +62,7 @@ public sealed class PayoutBatch : ITenantOwned
         string storageKey,
         string currency,
         int chunkSize,
+        Guid correlationId,
         DateTime createdOnUtc)
     {
         if (id == Guid.Empty || tenantId == Guid.Empty || sourceAccountId == Guid.Empty)
@@ -97,6 +101,7 @@ public sealed class PayoutBatch : ITenantOwned
             Id = id,
             TenantId = tenantId,
             SourceAccountId = sourceAccountId,
+            CorrelationId = correlationId == Guid.Empty ? id : correlationId,
             FileName = fileName.Trim(),
             StorageKey = storageKey,
             Currency = normalized,
