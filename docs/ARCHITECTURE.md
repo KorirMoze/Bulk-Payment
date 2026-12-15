@@ -89,3 +89,41 @@ stateDiagram-v2
     Pending --> Failed : MarkFailed (validation)
     Processing --> Processing : Unknown outcome → reconciliation
 ```
+
+## 3. Persistence (PostgreSQL 17, EF Core 11 + Npgsql)
+
+Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `snake_case`
+(`EFCore.NamingConventions`), money is `numeric(19,4)`, enums are stored as strings.
+
+| Table | PK | Constraints & indexes | Concurrency | RLS |
+| :--- | :--- | :--- | :--- | :--- |
+| `funding_accounts` | `id` | `CHECK (available_balance >= 0 AND reserved_balance >= 0)`; `(tenant_id)` | `xmin` | yes |
+| `payout_batches` | `id` | `(tenant_id, source_account_id, created_on_utc)`; `(status, created_on_utc)` | `xmin` | yes |
+| `payout_items` | `id` | `UNIQUE (tenant_id, batch_id, line_number)`; `UNIQUE (tenant_id, batch_id, external_reference) WHERE external_reference IS NOT NULL`; `(batch_id, status)`; `(status, updated_on_utc)` | `xmin` | yes |
+| `bulk_import_chunks` | `id` | `UNIQUE (tenant_id, batch_id, chunk_index)` | none | yes |
+| `ledger_entries` | `id` | append-only trigger (UPDATE/DELETE/TRUNCATE rejected); `(tenant_id, account_id, occurred_on_utc)`; `(payout_item_id)` | none | yes |
+| `outbox_messages` | `id` (= `EventId`) | partial `(occurred_on_utc) WHERE processed_on_utc IS NULL`; `tenant_id` column | `FOR UPDATE SKIP LOCKED` | no (system) |
+| `inbox_messages` | `(message_id, consumer_name)` | `tenant_id` column | none | no (system) |
+
+### Multi-tenancy (defense in depth)
+
+1. **`ITenantContext`** (scoped). Set from the API key at the edge, from `TenantId` on consumed events, or
+   switched to *system scope* by trusted background workers (outbox dispatcher, finalizer, reconciliation).
+2. **EF Core global query filters** on every tenant-owned entity: `IsSystem || TenantId == current`.
+3. **PostgreSQL RLS** (`ENABLE` + `FORCE`) on every tenant-owned table:
+   `current_setting('app.tenant_id', true) IN ('*', tenant_id::text)`, for both `USING` and `WITH CHECK`.
+   `TenantSessionInterceptor` runs `set_config('app.tenant_id', …)` on every connection open; `'*'` is system
+   scope, and an unset value matches nothing.
+4. **The app must connect as a non-superuser role** (`payrail_app`, `NOSUPERUSER NOBYPASSRLS`). Superusers bypass
+   RLS. The migration grants `payrail_app` `SELECT/INSERT/UPDATE` on the mutable tables and only
+   `SELECT/INSERT` on `ledger_entries`.
+5. Unique indexes lead with `tenant_id`, except those keyed by globally unique ids (primary keys, inbox).
+
+### Error translation (Application never sees EF Core/Npgsql types)
+
+| Provider error | Application exception |
+| :--- | :--- |
+| SQLSTATE `23505` | `DuplicateKeyException` (with constraint name) |
+| `DbUpdateConcurrencyException` (`xmin`), `40001`, `40P01` | `ConcurrencyConflictException` |
+
+The unit of work clears the change tracker on both.

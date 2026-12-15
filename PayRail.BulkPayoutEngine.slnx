@@ -2,8 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/PayRail.Contracts/PayRail.Contracts.csproj" />
     <Project Path="src/PayRail.Domain/PayRail.Domain.csproj" />
+    <Project Path="src/PayRail.Application/PayRail.Application.csproj" />
+    <Project Path="src/PayRail.Infrastructure/PayRail.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PayRail.Domain.Tests/PayRail.Domain.Tests.csproj" />
+    <Project Path="tests/PayRail.IntegrationTests/PayRail.IntegrationTests.csproj" />
   </Folder>
 </Solution>

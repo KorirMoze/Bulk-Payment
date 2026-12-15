@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>PayRail.Application</RootNamespace>
+  </PropertyGroup>
+  <!-- Microsoft.Extensions.Logging.Abstractions ships in the .NET 11 shared framework (Microsoft.NETCore.App). -->
+  <ItemGroup>
+    <ProjectReference Include="..\PayRail.Domain\PayRail.Domain.csproj" />
+    <ProjectReference Include="..\PayRail.Contracts\PayRail.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PayRail.Application.Tests" />
+  </ItemGroup>
+</Project>
