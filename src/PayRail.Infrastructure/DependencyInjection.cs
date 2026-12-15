@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Application.Abstractions.Storage;
+using PayRail.Infrastructure.Factories;
 using PayRail.Infrastructure.Messaging;
 using PayRail.Infrastructure.Messaging.AzureServiceBus;
 using PayRail.Infrastructure.Messaging.RabbitMq;
@@ -34,9 +36,24 @@ public static class DependencyInjection
             : throw new InvalidOperationException("Connection string 'PayRail' is not configured.");
 
         services.AddPayRailPersistence(connectionString);
+        services.AddPayRailEntityFactories();
 
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
         services.TryAddSingleton<IFileStorage, LocalFileStorage>();
+        return services;
+    }
+
+    /// <summary>
+    /// The only way to create entities (Infrastructure/Factories). Stateless, so singletons. Called by
+    /// <see cref="AddPayRailDataStores"/>; public for test hosts that wire their own persistence.
+    /// </summary>
+    public static IServiceCollection AddPayRailEntityFactories(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IFundingAccountFactory, FundingAccountFactory>();
+        services.TryAddSingleton<IPayoutBatchFactory, PayoutBatchFactory>();
+        services.TryAddSingleton<IPayoutItemFactory, PayoutItemFactory>();
+        services.TryAddSingleton<ILedgerEntryFactory, LedgerEntryFactory>();
+        services.TryAddSingleton<IBulkImportChunkFactory, BulkImportChunkFactory>();
         return services;
     }
 

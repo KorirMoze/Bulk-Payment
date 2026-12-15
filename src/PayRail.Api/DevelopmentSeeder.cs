@@ -1,6 +1,6 @@
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Tenancy;
-using PayRail.Domain.Entities;
 using PayRail.Domain.ValueObjects;
 
 namespace PayRail.Api;
@@ -49,7 +49,8 @@ internal static class DevelopmentSeeder
                 continue;
             }
 
-            accounts.Add(FundingAccount.Open(seed.AccountId, seed.TenantId, new Money(seed.OpeningBalance, seed.Currency)));
+            var accountFactory = scope.ServiceProvider.GetRequiredService<IFundingAccountFactory>();
+            accounts.Add(accountFactory.Open(seed.AccountId, seed.TenantId, new Money(seed.OpeningBalance, seed.Currency)));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
             logger.LogInformation("Seeded funding account {AccountId} for tenant {TenantId}", seed.AccountId, seed.TenantId);
         }

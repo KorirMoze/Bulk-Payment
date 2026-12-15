@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Storage;
-using PayRail.Domain.Entities;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 using PayRail.Infrastructure.Providers;
 using PayRail.IntegrationTests.Infrastructure;
 using PayRail.IntegrationTests.Ingestion;
@@ -55,9 +55,9 @@ public sealed class EndToEndSagaTests(PostgresFixture postgres, RabbitMqFixture 
         var key = $"{tenantId:N}/{batchId:N}.csv";
         storage.Put(key, csv);
         await using var scope = host.Services.CreateTenantScope(tenantId);
-        scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>().Add(FundingAccount.Open(accountId, tenantId, new Money(balance, "KES")));
+        scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>().Add(new FundingAccountFactory().Open(accountId, tenantId, new Money(balance, "KES")));
         scope.ServiceProvider.GetRequiredService<IPayoutBatchRepository>().Add(
-            PayoutBatch.Create(batchId, tenantId, accountId, "KES", "e2e.csv", key, "KES", 7, Guid.NewGuid(), DateTime.UtcNow));
+            new PayoutBatchFactory().Create(batchId, tenantId, accountId, "KES", "e2e.csv", key, "KES", 7, Guid.NewGuid(), DateTime.UtcNow));
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         return (tenantId, accountId, batchId);
     }

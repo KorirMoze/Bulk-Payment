@@ -1,13 +1,14 @@
 using PayRail.Domain.Entities;
 using PayRail.Domain.Exceptions;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 
 namespace PayRail.Domain.Tests;
 
 public sealed class FundingAccountTests
 {
     private static FundingAccount NewAccount(decimal balance = 1_000m) =>
-        FundingAccount.Open(Guid.NewGuid(), Guid.NewGuid(), new Money(balance, "KES"));
+        new FundingAccountFactory().Open(Guid.NewGuid(), Guid.NewGuid(), new Money(balance, "KES"));
 
     private static Money Kes(decimal amount) => new(amount, "KES");
 
@@ -106,6 +107,6 @@ public sealed class FundingAccountTests
     [Fact]
     public void Opening_with_negative_balance_throws()
     {
-        Assert.Throws<DomainException>(() => FundingAccount.Open(Guid.NewGuid(), Guid.NewGuid(), Kes(-1m)));
+        Assert.Throws<DomainException>(() => new FundingAccountFactory().Open(Guid.NewGuid(), Guid.NewGuid(), Kes(-1m)));
     }
 }

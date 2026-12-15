@@ -14,5 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\PayRail.Application\PayRail.Application.csproj" />
+    <!-- Entity factories live in Infrastructure (no database involved). -->
+    <ProjectReference Include="..\..\src\PayRail.Infrastructure\PayRail.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

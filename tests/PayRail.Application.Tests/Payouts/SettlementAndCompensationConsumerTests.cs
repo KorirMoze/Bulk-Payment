@@ -7,6 +7,7 @@ using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 
 namespace PayRail.Application.Tests.Payouts;
 
@@ -21,9 +22,9 @@ public sealed class SettlementAndCompensationConsumerTests
     public SettlementAndCompensationConsumerTests()
     {
         var tenantId = Guid.NewGuid();
-        _account = FundingAccount.Open(Guid.NewGuid(), tenantId, new Money(1_000m, "KES"));
+        _account = new FundingAccountFactory().Open(Guid.NewGuid(), tenantId, new Money(1_000m, "KES"));
         _account.ReserveFunds(new Money(200m, "KES"));
-        _item = PayoutItem.CreatePending(tenantId, Guid.NewGuid(), _account.Id, 1, "254712345104", new Money(200m, "KES"), null, Now.UtcDateTime);
+        _item = new PayoutItemFactory().CreatePending(tenantId, Guid.NewGuid(), _account.Id, 1, "254712345104", new Money(200m, "KES"), null, Now.UtcDateTime);
         _item.MarkProcessing(Now.UtcDateTime);
         _store.Accounts[_account.Id] = _account;
         _store.Items[_item.Id] = _item;
@@ -37,9 +38,9 @@ public sealed class SettlementAndCompensationConsumerTests
     private PayoutItemFailedEvent Failed() =>
         new(DeterministicId.ForPayoutFailed(_item.Id), Guid.NewGuid(), Now.UtcDateTime, _account.TenantId, _item.Id, "INVALID_RECIPIENT", "Unknown MSISDN");
 
-    private PayoutSettlementConsumer Settlement() => new(_store, _store, _store, _store, _store, _time, NullLogger<PayoutSettlementConsumer>.Instance);
+    private PayoutSettlementConsumer Settlement() => new(_store, _store, _store, new LedgerEntryFactory(), _store, _store, _time, NullLogger<PayoutSettlementConsumer>.Instance);
 
-    private PayoutCompensationConsumer Compensation() => new(_store, _store, _store, _store, _store, _time, NullLogger<PayoutCompensationConsumer>.Instance);
+    private PayoutCompensationConsumer Compensation() => new(_store, _store, _store, new LedgerEntryFactory(), _store, _store, _time, NullLogger<PayoutCompensationConsumer>.Instance);
 
     [Fact]
     public async Task Settlement_marks_succeeded_settles_funds_and_appends_entry()

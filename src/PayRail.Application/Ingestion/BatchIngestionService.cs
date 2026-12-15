@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Storage;
@@ -30,8 +31,11 @@ public sealed class BatchIngestionService(
     IPayoutBatchRepository batches,
     IFundingAccountRepository accounts,
     IPayoutItemRepository items,
+    IPayoutItemFactory itemFactory,
     IBulkImportChunkRepository chunks,
+    IBulkImportChunkFactory chunkFactory,
     ILedgerEntryRepository ledger,
+    ILedgerEntryFactory ledgerFactory,
     IOutbox outbox,
     IUnitOfWork unitOfWork,
     IFileStorage storage,
@@ -170,7 +174,7 @@ public sealed class BatchIngestionService(
 
             var amount = item.Amount;
             account.ReserveFunds(amount);
-            ledger.Add(LedgerEntry.Record(account, LedgerEntryType.ReservationHold, amount, item.Id, $"Hold for batch {batch.Id:N} line {row.LineNumber}", now));
+            ledger.Add(ledgerFactory.Record(account, LedgerEntryType.ReservationHold, amount, item.Id, $"Hold for batch {batch.Id:N} line {row.LineNumber}", now));
             outbox.Add(new PayoutItemRequestedEvent(
                 DeterministicId.ForPayoutRequested(batch.Id, row.LineNumber),
                 batch.CorrelationId,
@@ -185,7 +189,7 @@ public sealed class BatchIngestionService(
             reservedCount++;
         }
 
-        chunks.Add(BulkImportChunk.Create(batch.TenantId, batch.Id, chunkIndex, rows.Length, reservedCount, reserved, now));
+        chunks.Add(chunkFactory.Create(batch.TenantId, batch.Id, chunkIndex, rows.Length, reservedCount, reserved, now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -201,7 +205,7 @@ public sealed class BatchIngestionService(
         ref bool insufficient,
         DateTime now)
     {
-        PayoutItem Reject(string code, string reason) => PayoutItem.CreateRejected(
+        PayoutItem Reject(string code, string reason) => itemFactory.CreateRejected(
             batch.TenantId, batch.Id, account.Id, row.LineNumber, row.RecipientIdentifier,
             row.Amount is { } a && a.Currency == batch.Currency ? a : Money.Zero(batch.Currency),
             storedReference, code, reason, now);
@@ -235,7 +239,7 @@ public sealed class BatchIngestionService(
             return Reject(FailureCodes.InsufficientFunds, $"Available balance was insufficient for {amount} when this row was ingested.");
         }
 
-        return PayoutItem.CreatePending(batch.TenantId, batch.Id, account.Id, row.LineNumber, row.RecipientIdentifier!, amount, storedReference, now);
+        return itemFactory.CreatePending(batch.TenantId, batch.Id, account.Id, row.LineNumber, row.RecipientIdentifier!, amount, storedReference, now);
     }
 
     private Task CompleteAsync(Guid batchId, CancellationToken cancellationToken) =>

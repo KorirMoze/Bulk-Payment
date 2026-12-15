@@ -27,6 +27,22 @@
 | `Exceptions/` | `DomainException` |
 | `Common/` | `ITenantOwned`, `CurrencyRegistry`, `DeterministicId`, `FailureCodes` |
 
+Entities are only the class: properties plus their state-change methods (`ReserveFunds`, `MarkSucceeded`,
+`Finalize`, …). They have `internal` constructors and never create themselves. Creation goes through factories:
+
+| Interface (`Application/Abstractions/Factories/`) | Implementation (`Infrastructure/Factories/`) | Methods |
+| :--- | :--- | :--- |
+| `IFundingAccountFactory` | `FundingAccountFactory` | `Open` |
+| `IPayoutBatchFactory` | `PayoutBatchFactory` | `Create` (status `Uploaded`) |
+| `IPayoutItemFactory` | `PayoutItemFactory` | `CreatePending`, `CreateRejected` |
+| `ILedgerEntryFactory` | `LedgerEntryFactory` | `Record` (copies the balances after the change) |
+| `IBulkImportChunkFactory` | `BulkImportChunkFactory` | `Create` |
+
+The factories check the creation rules and compute the deterministic ids (§5.2). `PayRail.Domain` grants
+`InternalsVisibleTo` only to `PayRail.Infrastructure` (and its own tests), so nothing else can build an entity and skip
+those checks. Application code receives the interfaces by injection; `AddPayRailDataStores` registers them
+(`AddPayRailEntityFactories`).
+
 `OutboxMessage` and `InboxMessage` are tables too, but they are messaging plumbing, not business entities, so they
 live in `PayRail.Infrastructure/Persistence/Outbox/`.
 

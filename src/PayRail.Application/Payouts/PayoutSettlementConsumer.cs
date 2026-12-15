@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Contracts;
-using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Payouts;
@@ -13,6 +13,7 @@ public sealed class PayoutSettlementConsumer(
     IPayoutItemRepository items,
     IFundingAccountRepository accounts,
     ILedgerEntryRepository ledger,
+    ILedgerEntryFactory ledgerFactory,
     IInbox inbox,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
@@ -63,7 +64,7 @@ public sealed class PayoutSettlementConsumer(
 
         item.MarkSucceeded(e.ProviderReference, now);
         account.SettleReservedFunds(item.Amount);
-        ledger.Add(LedgerEntry.Record(account, LedgerEntryType.DisbursementSettlement, item.Amount, item.Id, $"Settled ref {e.ProviderReference}", now));
+        ledger.Add(ledgerFactory.Record(account, LedgerEntryType.DisbursementSettlement, item.Amount, item.Id, $"Settled ref {e.ProviderReference}", now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

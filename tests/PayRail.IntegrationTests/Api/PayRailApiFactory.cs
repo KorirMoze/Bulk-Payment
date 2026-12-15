@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Api.Middleware;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Entities;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 using PayRail.IntegrationTests.Infrastructure;
 using PayRail.Worker;
 
@@ -79,7 +79,7 @@ public sealed class PayRailApiFactory(string db, string redis, string rabbit) : 
     {
         var accountId = Guid.NewGuid();
         await using var scope = Services.CreateTenantScope(tenantId);
-        scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>().Add(FundingAccount.Open(accountId, tenantId, new Money(balance, currency)));
+        scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>().Add(new FundingAccountFactory().Open(accountId, tenantId, new Money(balance, currency)));
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestContext.Current.CancellationToken);
         return accountId;
     }

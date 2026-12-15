@@ -8,6 +8,7 @@ using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 
 namespace PayRail.Application.Tests.Payouts;
 
@@ -24,7 +25,7 @@ public sealed class PayoutDisbursementConsumerTests
     {
         var tenantId = Guid.NewGuid();
         var batchId = Guid.NewGuid();
-        _item = PayoutItem.CreatePending(tenantId, batchId, Guid.NewGuid(), 1, "254712345104", new Money(150m, "KES"), "INV-1", Now.UtcDateTime);
+        _item = new PayoutItemFactory().CreatePending(tenantId, batchId, Guid.NewGuid(), 1, "254712345104", new Money(150m, "KES"), "INV-1", Now.UtcDateTime);
         _store.Items[_item.Id] = _item;
         _event = new PayoutItemRequestedEvent(DeterministicId.ForPayoutRequested(batchId, 1), Guid.NewGuid(), Now.UtcDateTime, tenantId, _item.Id, batchId, _item.AccountId, 150m, "KES");
     }

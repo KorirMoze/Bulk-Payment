@@ -3,6 +3,7 @@ using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 
 namespace PayRail.Domain.Tests;
 
@@ -12,7 +13,7 @@ public sealed class PayoutItemTests
     private static readonly Guid BatchId = Guid.NewGuid();
 
     private static PayoutItem Pending(int line = 1) =>
-        PayoutItem.CreatePending(Guid.NewGuid(), BatchId, Guid.NewGuid(), line, "254712345104", new Money(100m, "KES"), "REF-1", Now);
+        new PayoutItemFactory().CreatePending(Guid.NewGuid(), BatchId, Guid.NewGuid(), line, "254712345104", new Money(100m, "KES"), "REF-1", Now);
 
     private static PayoutItem Processing()
     {
@@ -65,7 +66,7 @@ public sealed class PayoutItemTests
     [Fact]
     public void Rejected_items_are_created_failed()
     {
-        var item = PayoutItem.CreateRejected(Guid.NewGuid(), BatchId, Guid.NewGuid(), 9, null, Money.Zero("KES"), null, FailureCodes.InvalidRow, "Amount is not a number", Now);
+        var item = new PayoutItemFactory().CreateRejected(Guid.NewGuid(), BatchId, Guid.NewGuid(), 9, null, Money.Zero("KES"), null, FailureCodes.InvalidRow, "Amount is not a number", Now);
 
         Assert.Equal(PayoutStatus.Failed, item.Status);
         Assert.Equal(FailureCodes.InvalidRow, item.FailureCode);
@@ -114,7 +115,7 @@ public sealed class PayoutItemTests
     public void Pending_item_requires_positive_amount()
     {
         Assert.Throws<DomainException>(() =>
-            PayoutItem.CreatePending(Guid.NewGuid(), BatchId, Guid.NewGuid(), 1, "2547", Money.Zero("KES"), null, Now));
+            new PayoutItemFactory().CreatePending(Guid.NewGuid(), BatchId, Guid.NewGuid(), 1, "2547", Money.Zero("KES"), null, Now));
     }
 
     [Fact]

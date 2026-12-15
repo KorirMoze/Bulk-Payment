@@ -13,6 +13,7 @@ namespace PayRail.Domain.Entities;
 /// Pending → Failed (rejected before dispatch)
 /// </code>
 /// An unclear provider outcome leaves the item in <see cref="PayoutStatus.Processing"/> for reconciliation.
+/// Created only by <c>PayoutItemFactory</c> (PayRail.Infrastructure/Factories).
 /// </summary>
 public sealed class PayoutItem : ITenantOwned
 {
@@ -21,29 +22,37 @@ public sealed class PayoutItem : ITenantOwned
     private decimal _amount;
     private string _currency;
 
-    private PayoutItem()
+    internal PayoutItem()
     {
         RecipientIdentifier = string.Empty;
         _currency = string.Empty;
     }
 
-    public Guid Id { get; init; }
+    public Guid Id { get; internal init; }
 
-    public Guid TenantId { get; init; }
+    public Guid TenantId { get; internal init; }
 
-    public Guid BatchId { get; init; }
+    public Guid BatchId { get; internal init; }
 
     /// <summary>Denormalized from the batch so consumers can load the account without touching the batch row.</summary>
-    public Guid AccountId { get; init; }
+    public Guid AccountId { get; internal init; }
 
     /// <summary>1-based data-row index (header excluded).</summary>
-    public int LineNumber { get; init; }
+    public int LineNumber { get; internal init; }
 
-    public string RecipientIdentifier { get; init; }
+    public string RecipientIdentifier { get; internal init; }
 
-    public Money Amount => new(_amount, _currency);
+    public Money Amount
+    {
+        get => new(_amount, _currency);
+        internal init
+        {
+            _amount = value.Amount;
+            _currency = value.Currency;
+        }
+    }
 
-    public string? ExternalReference { get; private set; }
+    public string? ExternalReference { get; internal set; }
 
     public string? ProviderReference { get; private set; }
 
@@ -51,58 +60,13 @@ public sealed class PayoutItem : ITenantOwned
 
     public string? FailureReason { get; private set; }
 
-    public PayoutStatus Status { get; private set; }
+    public PayoutStatus Status { get; internal set; }
 
-    public DateTime CreatedOnUtc { get; init; }
+    public DateTime CreatedOnUtc { get; internal init; }
 
-    public DateTime UpdatedOnUtc { get; private set; }
+    public DateTime UpdatedOnUtc { get; internal set; }
 
     public uint Version { get; private set; }
-
-    /// <summary>A valid row whose funds are being reserved in the same transaction.</summary>
-    public static PayoutItem CreatePending(
-        Guid tenantId,
-        Guid batchId,
-        Guid accountId,
-        int lineNumber,
-        string recipientIdentifier,
-        Money amount,
-        string? externalReference,
-        DateTime createdOnUtc)
-    {
-        if (string.IsNullOrWhiteSpace(recipientIdentifier))
-        {
-            throw new DomainException("Recipient identifier is required.");
-        }
-
-        if (!amount.IsPositive)
-        {
-            throw new DomainException("Payout amount must be greater than zero.");
-        }
-
-        var item = CreateCore(tenantId, batchId, accountId, lineNumber, recipientIdentifier.Trim(), amount, externalReference, createdOnUtc);
-        item.Status = PayoutStatus.Pending;
-        return item;
-    }
-
-    /// <summary>A row rejected during ingestion (malformed, insufficient funds, ...): Failed, nothing reserved.</summary>
-    public static PayoutItem CreateRejected(
-        Guid tenantId,
-        Guid batchId,
-        Guid accountId,
-        int lineNumber,
-        string? recipientIdentifier,
-        Money amount,
-        string? externalReference,
-        string failureCode,
-        string failureReason,
-        DateTime createdOnUtc)
-    {
-        var item = CreateCore(tenantId, batchId, accountId, lineNumber, recipientIdentifier?.Trim() ?? string.Empty, amount, externalReference, createdOnUtc);
-        item.Status = PayoutStatus.Pending;
-        item.MarkFailed(failureCode, failureReason, createdOnUtc);
-        return item;
-    }
 
     /// <summary>Pending → Processing, committed before the provider is called.</summary>
     public void MarkProcessing(DateTime at)
@@ -166,42 +130,6 @@ public sealed class PayoutItem : ITenantOwned
         FailureReason = Truncate(string.IsNullOrWhiteSpace(reason) ? code : reason.Trim(), MaxFailureReasonLength);
         Status = PayoutStatus.Failed;
         UpdatedOnUtc = at;
-    }
-
-    private static PayoutItem CreateCore(
-        Guid tenantId,
-        Guid batchId,
-        Guid accountId,
-        int lineNumber,
-        string recipientIdentifier,
-        Money amount,
-        string? externalReference,
-        DateTime createdOnUtc)
-    {
-        if (tenantId == Guid.Empty || batchId == Guid.Empty || accountId == Guid.Empty)
-        {
-            throw new DomainException("Tenant, batch and account ids are required.");
-        }
-
-        if (lineNumber < 1)
-        {
-            throw new DomainException("Line number is 1-based.");
-        }
-
-        return new PayoutItem
-        {
-            Id = DeterministicId.ForPayoutItem(batchId, lineNumber),
-            TenantId = tenantId,
-            BatchId = batchId,
-            AccountId = accountId,
-            LineNumber = lineNumber,
-            RecipientIdentifier = recipientIdentifier,
-            _amount = amount.Amount,
-            _currency = amount.Currency,
-            ExternalReference = string.IsNullOrWhiteSpace(externalReference) ? null : externalReference.Trim(),
-            CreatedOnUtc = createdOnUtc,
-            UpdatedOnUtc = createdOnUtc,
-        };
     }
 
     private void EnsureNotTerminal(string target)

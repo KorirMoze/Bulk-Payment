@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Handlers;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Storage;
@@ -31,6 +32,7 @@ public sealed class CreatePayoutBatchHandler(
     ITenantContext tenant,
     IFundingAccountRepository accounts,
     IPayoutBatchRepository batches,
+    IPayoutBatchFactory batchFactory,
     IUnitOfWork unitOfWork,
     IFileStorage storage,
     TimeProvider timeProvider,
@@ -62,7 +64,7 @@ public sealed class CreatePayoutBatchHandler(
 
         // A unique file per attempt: a losing concurrent attempt can never overwrite the winner's file.
         var storageKey = $"{tenant.TenantId:N}/{batchId:N}/{Guid.NewGuid():N}.csv";
-        var batch = PayoutBatch.Create(
+        var batch = batchFactory.Create(
             batchId,
             tenant.TenantId,
             account.Id,

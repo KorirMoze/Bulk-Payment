@@ -8,41 +8,42 @@ namespace PayRail.Domain.Entities;
 
 /// <summary>
 /// Aggregate root for one uploaded payout file (§3.3). It deliberately has no <c>Items</c> collection:
-/// <see cref="Payouts.PayoutItem"/> is its own aggregate, so item updates never contend on the batch row.
+/// <see cref="PayoutItem"/> is its own aggregate, so item updates never contend on the batch row.
+/// Created only by <c>PayoutBatchFactory</c> (PayRail.Infrastructure/Factories).
 /// </summary>
 public sealed class PayoutBatch : ITenantOwned
 {
     public const int DefaultChunkSize = 500;
     public const int MaxChunkSize = 5_000;
 
-    private PayoutBatch()
+    internal PayoutBatch()
     {
         FileName = string.Empty;
         StorageKey = string.Empty;
         Currency = string.Empty;
     }
 
-    public Guid Id { get; init; }
+    public Guid Id { get; internal init; }
 
-    public Guid TenantId { get; init; }
+    public Guid TenantId { get; internal init; }
 
-    public Guid SourceAccountId { get; init; }
+    public Guid SourceAccountId { get; internal init; }
 
     /// <summary>Correlation id of the upload request; propagated to every event the batch produces.</summary>
-    public Guid CorrelationId { get; init; }
+    public Guid CorrelationId { get; internal init; }
 
-    public string FileName { get; init; }
+    public string FileName { get; internal init; }
 
-    public string StorageKey { get; init; }
+    public string StorageKey { get; internal init; }
 
-    public string Currency { get; init; }
+    public string Currency { get; internal init; }
 
     /// <summary>Fixed at creation so chunk ids stay stable when a crashed run is repeated.</summary>
-    public int ChunkSize { get; init; }
+    public int ChunkSize { get; internal init; }
 
-    public BatchStatus Status { get; private set; }
+    public BatchStatus Status { get; internal set; }
 
-    public DateTime CreatedOnUtc { get; init; }
+    public DateTime CreatedOnUtc { get; internal init; }
 
     public DateTime? CompletedOnUtc { get; private set; }
 
@@ -56,64 +57,6 @@ public sealed class PayoutBatch : ITenantOwned
     public int? FailedCount { get; private set; }
 
     public uint Version { get; private set; }
-
-    public static PayoutBatch Create(
-        Guid id,
-        Guid tenantId,
-        Guid sourceAccountId,
-        string accountCurrency,
-        string fileName,
-        string storageKey,
-        string currency,
-        int chunkSize,
-        Guid correlationId,
-        DateTime createdOnUtc)
-    {
-        if (id == Guid.Empty || tenantId == Guid.Empty || sourceAccountId == Guid.Empty)
-        {
-            throw new DomainException("Batch, tenant and source account ids are required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(fileName))
-        {
-            throw new DomainException("File name is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(storageKey))
-        {
-            throw new DomainException("Storage key is required.");
-        }
-
-        var normalized = CurrencyRegistry.Normalize(currency);
-        if (!string.Equals(normalized, CurrencyRegistry.Normalize(accountCurrency), StringComparison.Ordinal))
-        {
-            throw new DomainException($"Batch currency {normalized} must equal the source account currency {accountCurrency}.");
-        }
-
-        if (chunkSize is < 1 or > MaxChunkSize)
-        {
-            throw new DomainException($"Chunk size must be between 1 and {MaxChunkSize}.");
-        }
-
-        if (createdOnUtc.Kind != DateTimeKind.Utc)
-        {
-            throw new DomainException("CreatedOnUtc must be a UTC timestamp.");
-        }
-
-        return new PayoutBatch
-        {
-            Id = id,
-            TenantId = tenantId,
-            SourceAccountId = sourceAccountId,
-            CorrelationId = correlationId == Guid.Empty ? id : correlationId,
-            FileName = fileName.Trim(),
-            StorageKey = storageKey,
-            Currency = normalized,
-            ChunkSize = chunkSize,
-            Status = BatchStatus.Uploaded,
-            CreatedOnUtc = createdOnUtc,
-        };
-    }
 
     public Money? Total => TotalAmount is { } total ? new Money(total, Currency) : null;
 

@@ -10,6 +10,7 @@ using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 
 namespace PayRail.Application.Tests.Reconciliation;
 
@@ -27,8 +28,8 @@ public sealed class PayoutReconciliationServiceTests
     {
         var tenantId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        _batch = PayoutBatch.Create(Guid.NewGuid(), tenantId, accountId, "KES", "f.csv", "k", "KES", 10, Guid.NewGuid(), Start.UtcDateTime);
-        _item = PayoutItem.CreatePending(tenantId, _batch.Id, accountId, 1, "254712345104", new Money(10m, "KES"), null, Start.UtcDateTime);
+        _batch = new PayoutBatchFactory().Create(Guid.NewGuid(), tenantId, accountId, "KES", "f.csv", "k", "KES", 10, Guid.NewGuid(), Start.UtcDateTime);
+        _item = new PayoutItemFactory().CreatePending(tenantId, _batch.Id, accountId, 1, "254712345104", new Money(10m, "KES"), null, Start.UtcDateTime);
         _item.MarkProcessing(Start.UtcDateTime);
         _store.Items[_item.Id] = _item;
         _store.Batches[_batch.Id] = _batch;

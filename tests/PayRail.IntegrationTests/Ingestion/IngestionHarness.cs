@@ -5,6 +5,7 @@ using PayRail.Application.Abstractions.Storage;
 using PayRail.Application.Ingestion;
 using PayRail.Domain.Entities;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 using PayRail.IntegrationTests.Infrastructure;
 
 namespace PayRail.IntegrationTests.Ingestion;
@@ -36,9 +37,9 @@ public sealed class IngestionHarness : IAsyncDisposable
 
         await using var scope = _services.CreateTenantScope(tenantId);
         var sp = scope.ServiceProvider;
-        sp.GetRequiredService<IFundingAccountRepository>().Add(FundingAccount.Open(accountId, tenantId, new Money(balance, currency)));
+        sp.GetRequiredService<IFundingAccountRepository>().Add(new FundingAccountFactory().Open(accountId, tenantId, new Money(balance, currency)));
         sp.GetRequiredService<IPayoutBatchRepository>().Add(
-            PayoutBatch.Create(batchId, tenantId, accountId, currency, "payouts.csv", key, currency, chunkSize, Guid.NewGuid(), DateTime.UtcNow));
+            new PayoutBatchFactory().Create(batchId, tenantId, accountId, currency, "payouts.csv", key, currency, chunkSize, Guid.NewGuid(), DateTime.UtcNow));
         await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestContext.Current.CancellationToken);
         return (tenantId, accountId, batchId);
     }

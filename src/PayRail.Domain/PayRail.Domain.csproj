@@ -3,6 +3,8 @@
     <RootNamespace>PayRail.Domain</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Only the entity factories (Infrastructure/Factories) may construct entities and set their initial state. -->
+    <InternalsVisibleTo Include="PayRail.Infrastructure" />
     <InternalsVisibleTo Include="PayRail.Domain.Tests" />
   </ItemGroup>
 </Project>

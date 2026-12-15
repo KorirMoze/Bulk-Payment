@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using PayRail.Application.Tenancy;
+using PayRail.Infrastructure;
 using PayRail.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 
@@ -106,6 +107,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
         services.AddPayRailPersistence(appConnectionString ?? AppConnectionString);
+        services.AddPayRailEntityFactories();
         configure?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }

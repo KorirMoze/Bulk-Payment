@@ -5,8 +5,8 @@ using IdempotentShield.AspNetCore;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Domain.Common;
-using PayRail.Domain.Entities;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 using PayRail.IntegrationTests.Infrastructure;
 
 namespace PayRail.IntegrationTests.Api;
@@ -19,8 +19,8 @@ public sealed class WebhookApiTests(PostgresFixture postgres, RedisFixture redis
     {
         var tenantId = PayRailApiFactory.TenantA;
         var accountId = await factory.SeedAccountAsync(tenantId, 1_000m);
-        var batch = PayoutBatch.Create(Guid.NewGuid(), tenantId, accountId, "KES", "w.csv", "none", "KES", 10, Guid.NewGuid(), DateTime.UtcNow);
-        var item = PayoutItem.CreatePending(tenantId, batch.Id, accountId, 1, "254712345104", new Money(10m, "KES"), null, DateTime.UtcNow);
+        var batch = new PayoutBatchFactory().Create(Guid.NewGuid(), tenantId, accountId, "KES", "w.csv", "none", "KES", 10, Guid.NewGuid(), DateTime.UtcNow);
+        var item = new PayoutItemFactory().CreatePending(tenantId, batch.Id, accountId, 1, "254712345104", new Money(10m, "KES"), null, DateTime.UtcNow);
         item.MarkProcessing(DateTime.UtcNow);
         await using var scope = factory.Services.CreateTenantScope(tenantId);
         scope.ServiceProvider.GetRequiredService<IPayoutBatchRepository>().Add(batch);

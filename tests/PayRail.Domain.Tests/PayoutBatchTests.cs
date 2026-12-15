@@ -2,6 +2,7 @@ using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.Exceptions;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 
 namespace PayRail.Domain.Tests;
 
@@ -10,7 +11,7 @@ public sealed class PayoutBatchTests
     private static readonly DateTime Now = new(2026, 12, 15, 9, 0, 0, DateTimeKind.Utc);
 
     private static PayoutBatch NewBatch(string currency = "KES", string accountCurrency = "KES", int chunkSize = 500) =>
-        PayoutBatch.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), accountCurrency, "payroll.csv", "t/b.csv", currency, chunkSize, Guid.NewGuid(), Now);
+        new PayoutBatchFactory().Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), accountCurrency, "payroll.csv", "t/b.csv", currency, chunkSize, Guid.NewGuid(), Now);
 
     private static PayoutBatch ProcessingBatch(int expected)
     {

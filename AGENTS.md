@@ -11,7 +11,8 @@
 ### Core Principles
 1. **Rich domain model (no anemic entities):**
    - Business rules, state transitions, balance math, and currency invariants live in domain entities (`FundingAccount`, `PayoutBatch`, `PayoutItem`, `LedgerEntry`) and the `Money` value object.
-   - Stateful properties use `private set;`, or `init;` for immutable identity. State changes only through intent-revealing methods (§3).
+   - Stateful properties use `private set;`, or `internal init;` / `internal set;` for values the factories set at creation. State changes only through intent-revealing methods (§3).
+   - **Entities do not create themselves.** Each entity has an `internal` constructor and no static `Create`/`Open`/`Record` methods. Creation, with its checks and deterministic ids (§5.2), lives in entity factories: interfaces in `PayRail.Application/Abstractions/Factories/` (`IPayoutItemFactory`, `IPayoutBatchFactory`, `IFundingAccountFactory`, `ILedgerEntryFactory`, `IBulkImportChunkFactory`), implementations in `PayRail.Infrastructure/Factories/`. `PayRail.Domain` grants `InternalsVisibleTo` to `PayRail.Infrastructure` only, so no other code can construct an entity.
 2. **Explicit command/query handlers (no MediatR, no AutoMapper):**
    - Define `ICommandHandler<TCommand, TResult>` and `IQueryHandler<TQuery, TResult>`. Implement them as plain classes with constructor injection and register them explicitly in DI.
    - Keep control flow, stack traces, and dependencies explicit. Map with hand-written code.
@@ -47,7 +48,7 @@ PayRail.BulkPayoutEngine/
 │   ├── PayRail.Worker/                       # Background process: ingestion, outbox, saga consumers, reconciliation, finalizer
 │   └── IdempotentShield.AspNetCore/          # In-repo edge idempotency + HMAC webhook verification (no public package)
 └── tests/
-    ├── PayRail.Domain.Tests/                 # Pure unit tests (no mocks, no DB)
+    ├── PayRail.Domain.Tests/                 # Pure unit tests (no mocks, no DB); builds entities with the Infrastructure factories
     ├── PayRail.Application.Tests/            # Handlers, streaming parser, saga consumers (fakes for ports)
     └── PayRail.IntegrationTests/             # xUnit + Testcontainers (PostgreSQL, Redis, RabbitMQ)
 ```

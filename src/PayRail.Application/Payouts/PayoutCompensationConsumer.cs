@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Contracts;
-using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 
 namespace PayRail.Application.Payouts;
@@ -13,6 +13,7 @@ public sealed class PayoutCompensationConsumer(
     IPayoutItemRepository items,
     IFundingAccountRepository accounts,
     ILedgerEntryRepository ledger,
+    ILedgerEntryFactory ledgerFactory,
     IInbox inbox,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
@@ -59,7 +60,7 @@ public sealed class PayoutCompensationConsumer(
 
         item.MarkFailed(e.FailureCode, e.FailureReason, now);
         account.ReleaseReservedFunds(item.Amount);
-        ledger.Add(LedgerEntry.Record(account, LedgerEntryType.CompensationCredit, item.Amount, item.Id, $"Released: {e.FailureCode}", now));
+        ledger.Add(ledgerFactory.Record(account, LedgerEntryType.CompensationCredit, item.Amount, item.Id, $"Released: {e.FailureCode}", now));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

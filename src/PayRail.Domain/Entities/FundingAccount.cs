@@ -7,30 +7,23 @@ namespace PayRail.Domain.Entities;
 /// <summary>
 /// Aggregate root holding a tenant's disbursement float. Invariants (§3.2):
 /// <c>AvailableBalance &gt;= 0</c>, <c>ReservedBalance &gt;= 0</c>, every operation takes a positive
-/// <see cref="Money"/> in the account currency.
+/// <see cref="Money"/> in the account currency. Opened only by <c>FundingAccountFactory</c>
+/// (PayRail.Infrastructure/Factories).
 /// </summary>
 public sealed class FundingAccount : ITenantOwned
 {
-    private FundingAccount()
+    internal FundingAccount()
     {
         Currency = string.Empty;
     }
 
-    private FundingAccount(Guid id, Guid tenantId, string currency, decimal availableBalance)
-    {
-        Id = id;
-        TenantId = tenantId;
-        Currency = currency;
-        AvailableBalance = availableBalance;
-    }
+    public Guid Id { get; internal init; }
 
-    public Guid Id { get; init; }
+    public Guid TenantId { get; internal init; }
 
-    public Guid TenantId { get; init; }
+    public string Currency { get; internal init; }
 
-    public string Currency { get; init; }
-
-    public decimal AvailableBalance { get; private set; }
+    public decimal AvailableBalance { get; internal set; }
 
     public decimal ReservedBalance { get; private set; }
 
@@ -40,30 +33,6 @@ public sealed class FundingAccount : ITenantOwned
     public Money Available => new(AvailableBalance, Currency);
 
     public Money Reserved => new(ReservedBalance, Currency);
-
-    /// <summary>
-    /// Opens an account. Funding (top-ups) is a Phase 2 feature (§11.4.4); the opening balance is how
-    /// v1 seeds float.
-    /// </summary>
-    public static FundingAccount Open(Guid id, Guid tenantId, Money openingBalance)
-    {
-        if (id == Guid.Empty)
-        {
-            throw new DomainException("Account id is required.");
-        }
-
-        if (tenantId == Guid.Empty)
-        {
-            throw new DomainException("Tenant id is required.");
-        }
-
-        if (openingBalance.Amount < 0m)
-        {
-            throw new DomainException("Opening balance cannot be negative.");
-        }
-
-        return new FundingAccount(id, tenantId, openingBalance.Currency, openingBalance.Amount);
-    }
 
     public bool CanReserve(Money amount)
     {

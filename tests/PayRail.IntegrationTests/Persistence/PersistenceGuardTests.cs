@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Persistence;
-using PayRail.Domain.Entities;
 using PayRail.Domain.Enums;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Factories;
 using PayRail.Infrastructure.Persistence;
 using PayRail.IntegrationTests.Infrastructure;
 
@@ -22,7 +22,7 @@ public sealed class PersistenceGuardTests(PostgresFixture postgres)
         var accountId = Guid.NewGuid();
         await using var scope = services.CreateTenantScope(tenantId);
         scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>()
-            .Add(FundingAccount.Open(accountId, tenantId, new Money(balance, "KES")));
+            .Add(new FundingAccountFactory().Open(accountId, tenantId, new Money(balance, "KES")));
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         return (services, tenantId, accountId);
     }
@@ -62,7 +62,7 @@ public sealed class PersistenceGuardTests(PostgresFixture postgres)
         await using var services = postgres.BuildServices();
         await using var scope = services.CreateTenantScope(Guid.NewGuid());
         scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>()
-            .Add(FundingAccount.Open(Guid.NewGuid(), Guid.NewGuid(), new Money(1m, "KES")));
+            .Add(new FundingAccountFactory().Open(Guid.NewGuid(), Guid.NewGuid(), new Money(1m, "KES")));
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
         Assert.Contains("row-level security", ex.InnerException!.Message, StringComparison.OrdinalIgnoreCase);
@@ -79,7 +79,7 @@ public sealed class PersistenceGuardTests(PostgresFixture postgres)
             var amount = new Money(10m, "KES");
             account.ReserveFunds(amount);
             scope.ServiceProvider.GetRequiredService<ILedgerEntryRepository>()
-                .Add(LedgerEntry.Record(account, LedgerEntryType.ReservationHold, amount, Guid.NewGuid(), "hold", DateTime.UtcNow));
+                .Add(new LedgerEntryFactory().Record(account, LedgerEntryType.ReservationHold, amount, Guid.NewGuid(), "hold", DateTime.UtcNow));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         }
 
