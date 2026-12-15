@@ -28,9 +28,9 @@ public static class IdempotentShieldExtensions
 
     public static TBuilder RequireIdempotencyKey<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.WithMetadata(new RequireIdempotencyMetadata());
+        builder.WithMetadata(new RequireIdempotencyKeyAttribute());
 
     public static TBuilder RequireWebhookSignature<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
-        builder.WithMetadata(new RequireWebhookSignatureMetadata());
+        builder.WithMetadata(new RequireWebhookSignatureAttribute());
 }

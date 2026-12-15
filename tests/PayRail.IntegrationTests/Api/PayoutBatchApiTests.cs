@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using PayRail.Api.Contracts.PayoutBatches;
-using PayRail.Api.Endpoints;
 using PayRail.IntegrationTests.Infrastructure;
 
 namespace PayRail.IntegrationTests.Api;
@@ -157,6 +156,26 @@ public sealed class PayoutBatchApiTests(PostgresFixture postgres, RedisFixture r
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/payout-batches/{created.BatchId}/items", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/accounts/{accountA}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.SendAsync(Post(BatchBody(accountA), Guid.NewGuid().ToString()), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Malformed_json_body_is_a_400_problem_with_correlation_id_and_creates_nothing()
+    {
+        await using var factory = await PayRailApiFactory.CreateAsync(postgres, redis, rabbit);
+        var client = factory.ClientFor(PayRailApiFactory.TenantAKey);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/payout-batches")
+        {
+            Content = new StringContent("{\"sourceAccountId\": \"not-a-guid\", \"items\": [", System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
+        var response = await client.SendAsync(request, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(problem.TryGetProperty("correlationId", out _));
+        Assert.Equal(0L, await postgres.ScalarAsync<long>("SELECT count(*) FROM payout_batches", factory.Db));
     }
 
     [Fact]

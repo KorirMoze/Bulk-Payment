@@ -43,7 +43,7 @@ PayRail.BulkPayoutEngine/
 │   ├── PayRail.Domain/                       # Aggregates, entities, value objects, DomainException
 │   ├── PayRail.Application/                  # Handlers, chunk processor, saga consumers, ports
 │   ├── PayRail.Infrastructure/               # EF Core (Npgsql), outbox worker, Redis, broker, provider adapters
-│   ├── PayRail.Api/                          # Minimal APIs, IdempotentShield, ProblemDetails, OpenTelemetry
+│   ├── PayRail.Api/                          # Controllers, contract DTOs, IdempotentShield, ProblemDetails, OpenTelemetry
 │   └── IdempotentShield.AspNetCore/          # In-repo edge idempotency + HMAC webhook verification (no public package)
 └── tests/
     ├── PayRail.Domain.Tests/                 # Pure unit tests (no mocks, no DB)
@@ -208,8 +208,9 @@ On a successful publish it sets `processed_on_utc`. On failure it increments `re
 
 ## 7. API Edge, Resilience & Observability
 
-1. **Thin Minimal API endpoints (`PayRail.Api/Endpoints/`):**
-   - Read `Idempotency-Key`, `X-Correlation-Id` (generate one if it is missing), route parameters, and DTOs, then pass them straight to a handler.
+1. **Thin controllers (`PayRail.Api/Controllers/`, `[ApiController]`):**
+   - Read `Idempotency-Key`, `X-Correlation-Id` (generate one if it is missing), route parameters, and request DTOs (`PayRail.Api/Contracts/`), map them by hand to a command or query, pass it straight to a handler, and map the result to a response DTO. No business logic in controllers.
+   - Mark guarded actions with `[RequireIdempotencyKey]` or `[RequireWebhookSignature]` (`IdempotentShield.AspNetCore`).
    - Use RFC 9457 `ProblemDetails` for errors:
      - `400`: request validation.
      - `404`: missing aggregate.
@@ -233,7 +234,7 @@ On a successful publish it sets `processed_on_utc`. On failure it increments `re
 - **DO NOT** add `MediatR` or `AutoMapper`.
 - **DO NOT** use `DateTime.Now`, `DateTimeOffset.Now`, or `DateTime.UtcNow` directly in domain or application code. Inject `TimeProvider`.
 - **DO NOT** leave public setters on domain state.
-- **DO NOT** use `Task.Run` in endpoints or consumers.
+- **DO NOT** use `Task.Run` in controllers or consumers.
 - **DO NOT** catch `Exception` without structured logging and then either rethrowing or recording failure state.
 - **DO NOT** use `float` or `double` for money, fees, or balances.
 - **DO NOT** publish to the broker outside `OutboxDispatcherWorker`.
@@ -270,7 +271,7 @@ dotnet test --configuration Release --no-build
 ## 10. Agent Execution Protocol
 
 1. **Read first:** inspect the existing solution, `Directory.Packages.props`, and `docs/ARCHITECTURE.md` before creating files.
-2. **Vertical slices, in order:** Domain → EF configurations & migrations → chunk ingestion → outbox & saga consumers → reconciliation → Minimal API endpoints → Testcontainers suite. Each slice must build and pass its tests before the next starts.
+2. **Vertical slices, in order:** Domain → EF configurations & migrations → chunk ingestion → outbox & saga consumers → reconciliation → API controllers → Testcontainers suite. Each slice must build and pass its tests before the next starts.
 3. **Keep docs in sync:** update `docs/ARCHITECTURE.md` whenever you add events, tables, endpoints, or resilience policies.
 4. **Stop and ask only when blocked:** ask concise questions when provider payload schemas or business rules are ambiguous. The open decisions below count as blocked: implement the stated default and mark it `// TODO(decision):`.
 

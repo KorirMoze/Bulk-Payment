@@ -8,8 +8,12 @@ using Microsoft.Extensions.Options;
 
 namespace IdempotentShield.AspNetCore;
 
-/// <summary>Endpoint metadata: the request must carry a valid provider webhook signature.</summary>
-public sealed class RequireWebhookSignatureMetadata;
+/// <summary>
+/// Endpoint metadata: the request must carry a valid provider webhook signature. Apply as
+/// <c>[RequireWebhookSignature]</c> on a controller or action, or with <c>.RequireWebhookSignature()</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class RequireWebhookSignatureAttribute : Attribute;
 
 /// <summary>
 /// Verifies <c>X-Signature: t={unix},v1={hex(HMAC-SHA256(secret, t + "." + body))}</c> with fixed-time comparison.
@@ -24,7 +28,7 @@ public sealed class WebhookSignatureMiddleware(
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.GetEndpoint()?.Metadata.GetMetadata<RequireWebhookSignatureMetadata>() is null)
+        if (context.GetEndpoint()?.Metadata.GetMetadata<RequireWebhookSignatureAttribute>() is null)
         {
             await next(context);
             return;

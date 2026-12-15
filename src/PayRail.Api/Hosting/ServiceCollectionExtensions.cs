@@ -23,7 +23,7 @@ internal static class ServiceCollectionExtensions
             .AddPayRailHealthChecks()
             .AddPayRailTelemetry(configuration);
 
-    /// <summary>Clock, RFC 9457 ProblemDetails with correlation id, and enum-as-string JSON.</summary>
+    /// <summary>Controllers, clock, RFC 9457 ProblemDetails with correlation id, and enum-as-string JSON.</summary>
     private static IServiceCollection AddPayRailHttp(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
@@ -33,7 +33,8 @@ internal static class ServiceCollectionExtensions
             context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
         });
         services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
-        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        services.AddControllers()
+            .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         return services;
     }
 

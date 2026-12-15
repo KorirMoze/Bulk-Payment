@@ -58,7 +58,7 @@ internal sealed class EdgeHeadersOperationTransformer(
         var metadata = context.Description.ActionDescriptor.EndpointMetadata;
         operation.Parameters ??= [];
 
-        if (metadata.OfType<RequireIdempotencyMetadata>().Any())
+        if (metadata.OfType<RequireIdempotencyKeyAttribute>().Any())
         {
             operation.Parameters.Add(Header(
                 idempotency.Value.HeaderName,
@@ -67,7 +67,7 @@ internal sealed class EdgeHeadersOperationTransformer(
                 + "replay the original response; a request still in progress returns 409."));
         }
 
-        if (metadata.OfType<RequireWebhookSignatureMetadata>().Any())
+        if (metadata.OfType<RequireWebhookSignatureAttribute>().Any())
         {
             operation.Parameters.Add(Header(
                 webhooks.Value.SignatureHeader,

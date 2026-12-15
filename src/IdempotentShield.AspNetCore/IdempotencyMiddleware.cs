@@ -11,11 +11,15 @@ using Microsoft.Extensions.Options;
 
 namespace IdempotentShield.AspNetCore;
 
-/// <summary>Endpoint metadata: the endpoint requires an <c>Idempotency-Key</c>.</summary>
-public sealed class RequireIdempotencyMetadata;
+/// <summary>
+/// Endpoint metadata: the endpoint requires an <c>Idempotency-Key</c>. Apply as <c>[RequireIdempotencyKey]</c> on a
+/// controller or action, or with <c>.RequireIdempotencyKey()</c> on a Minimal API endpoint.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class RequireIdempotencyKeyAttribute : Attribute;
 
 /// <summary>
-/// For endpoints marked with <see cref="RequireIdempotencyMetadata"/>:
+/// For endpoints marked with <see cref="RequireIdempotencyKeyAttribute"/>:
 /// <list type="number">
 /// <item>Require the key header (400 if missing or too long).</item>
 /// <item>Fingerprint the request: SHA-256 over method, path and body. The body is streamed and buffered to disk
@@ -34,7 +38,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idempot
     public async Task InvokeAsync(HttpContext context)
     {
         // The store is resolved only for guarded endpoints, so a Redis outage never affects docs, health checks or reads.
-        if (context.GetEndpoint()?.Metadata.GetMetadata<RequireIdempotencyMetadata>() is null)
+        if (context.GetEndpoint()?.Metadata.GetMetadata<RequireIdempotencyKeyAttribute>() is null)
         {
             await next(context);
             return;

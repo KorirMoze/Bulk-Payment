@@ -1,5 +1,4 @@
 using IdempotentShield.AspNetCore;
-using PayRail.Api.Endpoints;
 using PayRail.Api.Middleware;
 using PayRail.Infrastructure.Persistence;
 
@@ -48,10 +47,7 @@ internal static class WebApplicationExtensions
         app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
         app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready") });
 
-        var api = app.MapGroup("/api/v1");
-        api.MapPayoutBatchEndpoints();
-        api.MapAccountEndpoints();
-        api.MapWebhookEndpoints();
+        app.MapControllers();
         return app;
     }
 

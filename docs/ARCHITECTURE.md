@@ -11,6 +11,7 @@
 | 2026-12-15 | **Multi-tenant from v1** (§11.6.1). | `tenant_id` on every table, EF Core global query filters, PostgreSQL RLS. |
 | 2026-12-15 | `IdempotentShield.AspNetCore` is an **in-repo project**. | No such package exists on nuget.org; same name so a package can replace it. |
 | 2026-12-15 | Tests run on **Microsoft.Testing.Platform** (xunit.v3). | VSTest is no longer supported by `dotnet test` on .NET 10+ SDKs. |
+| 2026-12-15 | **Controllers instead of Minimal APIs** at the HTTP edge. | Team preference. AGENTS.md §7.1 updated. Same routes, DTOs, guards and ProblemDetails. |
 
 ## 2. Domain model
 
@@ -316,7 +317,15 @@ API tokens are never logged, and recipients are masked (`2547****5104`).
 
 ## 8. HTTP edge (§7)
 
-### Endpoints (`/api/v1`, thin Minimal APIs → explicit handlers)
+### Endpoints (`/api/v1`, thin `[ApiController]` controllers → explicit handlers)
+
+Controllers live in `PayRail.Api/Controllers/`:
+
+* `PayoutBatchesController`
+* `AccountsController`
+* `ProviderWebhooksController`
+
+Each takes its handlers by constructor injection. Each action does three things: map the request DTO, call the handler, map the response.
 
 | Method & path | Auth | Idempotency | Handler | Success |
 | :--- | :--- | :--- | :--- | :--- |
@@ -339,8 +348,8 @@ cannot express:
   * declares the `ApiKey` scheme (`X-Api-Key`), which Swagger UI exposes as **Authorize**;
   * requires it on every tenant endpoint, but not on provider webhooks, which use HMAC.
 * **`EdgeHeadersOperationTransformer`** adds header parameters:
-  * `Idempotency-Key` (required) on `.RequireIdempotencyKey()` endpoints;
-  * `X-Signature` on `.RequireWebhookSignature()` endpoints;
+  * `Idempotency-Key` (required) on `[RequireIdempotencyKey]` actions;
+  * `X-Signature` on `[RequireWebhookSignature]` actions;
   * optional `X-Correlation-Id` everywhere.
 
   Header names come from the same options the middleware reads.
@@ -364,8 +373,8 @@ The public API has its own types in `PayRail.Api/Contracts/{PayoutBatches,Accoun
 | Mappings | Hand-written `ToCommand` / `ToQuery` / `ToResponse` extensions next to the DTOs. No AutoMapper (§8). |
 
 ```text
-HTTP JSON ⇄ Request/Response DTO ⇄ (mapping) ⇄ Command/Query/ReadModel ⇄ Handler ⇄ Domain
-            └──── PayRail.Api ─────┘             └──────── PayRail.Application ────────┘
+HTTP JSON ⇄ Controller ⇄ Request/Response DTO ⇄ (mapping) ⇄ Command/Query/ReadModel ⇄ Handler ⇄ Domain
+            └────────────── PayRail.Api ──────────────┘             └──────── PayRail.Application ────────┘
 ```
 
 Rules:
@@ -379,7 +388,7 @@ Rules:
 ### Composition root
 
 `Program.cs` only composes: `AddPayRailApplication()` → `AddPayRailInfrastructure(config)` → `AddPayRailApi(config)`,
-then `PrepareDatabaseAsync()`, `UsePayRailPipeline()` and `MapPayRailEndpoints()`. The API registrations (HTTP and
+then `PrepareDatabaseAsync()`, `UsePayRailPipeline()` and `MapPayRailEndpoints()` (docs, health checks, `MapControllers()`). The API registrations (HTTP and
 ProblemDetails, OpenAPI, edge, health checks, telemetry) and the startup, middleware and route code live in
 `PayRail.Api/Hosting/`.
 
@@ -404,7 +413,7 @@ Every problem carries `correlationId` and `instance`.
 
 ### `IdempotentShield.AspNetCore` (in-repo)
 
-* **Idempotency** (endpoints marked `.RequireIdempotencyKey()`). Fingerprint = SHA-256 over method, path and body
+* **Idempotency** (actions marked `[RequireIdempotencyKey]`; Minimal API endpoints can use `.RequireIdempotencyKey()`). Redis is only touched for these endpoints. Fingerprint = SHA-256 over method, path and body
   (the body is buffered so the handler can read it). The Redis key is `{prefix}:{tenant}:{path}:{key}`. One Lua script
   atomically takes the `IN_PROGRESS` lock (with a fencing token) or returns the existing record:
   * in progress → `409`
@@ -412,7 +421,7 @@ Every problem carries `correlationId` and `instance`.
   * different fingerprint → `422`
 
   A non-5xx response is stored for 24 h, but only if the token still owns the lock. A 5xx or an exception releases the lock.
-* **Webhooks** (`.RequireWebhookSignature()`): `X-Signature: t={unix},v1={hex HMAC-SHA256(secret, t + "." + body)}`,
+* **Webhooks** (`[RequireWebhookSignature]`): `X-Signature: t={unix},v1={hex HMAC-SHA256(secret, t + "." + body)}`,
   fixed-time comparison, any configured secret per provider (rotation), at most 5 minutes of skew. Any failure → `401`
   with no hint about which check failed.
 
