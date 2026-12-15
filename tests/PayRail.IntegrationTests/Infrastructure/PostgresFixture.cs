@@ -71,8 +71,21 @@ public sealed class PostgresFixture : IAsyncLifetime
             Database = new NpgsqlConnectionStringBuilder(appConnectionString).Database,
         }.ConnectionString;
 
+    /// <summary>Same per-database grants as deploy/postgres/init/01-app-role.sql (default privileges are per database).</summary>
+    private static async Task GrantAppRoleAsync(string adminConnectionString)
+    {
+        await using var connection = new NpgsqlConnection(adminConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"""
+            GRANT USAGE ON SCHEMA public TO {AppRole};
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE ON TABLES TO {AppRole};
+            """, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task MigrateAsync(string connectionString)
     {
+        await GrantAppRoleAsync(connectionString);
         var options = new DbContextOptionsBuilder<PayRailDbContext>();
         PersistenceSetup.Configure(options, connectionString);
         var system = new TenantContext();

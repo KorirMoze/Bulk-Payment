@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PayRail.Domain.Batches;
 using PayRail.Domain.Ingestion;
 
+using PayRail.Infrastructure.Persistence.Schema;
+
 namespace PayRail.Infrastructure.Persistence.Configurations;
 
 internal sealed class BulkImportChunkConfiguration : IEntityTypeConfiguration<BulkImportChunk>
@@ -11,6 +13,7 @@ internal sealed class BulkImportChunkConfiguration : IEntityTypeConfiguration<Bu
     {
         builder.ToTable("bulk_import_chunks");
         builder.HasKey(x => x.Id);
+        builder.HasTenantRowLevelSecurity();
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TenantId).IsRequired();
         builder.Property(x => x.ReservedAmount).HasColumnType("numeric(19,4)");

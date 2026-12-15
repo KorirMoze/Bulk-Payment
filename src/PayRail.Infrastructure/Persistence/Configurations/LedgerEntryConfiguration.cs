@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PayRail.Domain.Accounts;
 using PayRail.Domain.Ledger;
 
+using PayRail.Infrastructure.Persistence.Schema;
+
 namespace PayRail.Infrastructure.Persistence.Configurations;
 
 internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
@@ -11,6 +13,7 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
     {
         builder.ToTable("ledger_entries");
         builder.HasKey(x => x.Id);
+        builder.HasTenantRowLevelSecurity().IsAppendOnly();
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TenantId).IsRequired();
         builder.Property(x => x.EntryType).HasConversion<string>().HasMaxLength(32);

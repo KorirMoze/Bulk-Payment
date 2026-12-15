@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PayRail.Domain.Accounts;
 
+using PayRail.Infrastructure.Persistence.Schema;
+
 namespace PayRail.Infrastructure.Persistence.Configurations;
 
 internal sealed class FundingAccountConfiguration : IEntityTypeConfiguration<FundingAccount>
@@ -12,6 +14,7 @@ internal sealed class FundingAccountConfiguration : IEntityTypeConfiguration<Fun
             t.HasCheckConstraint("ck_funding_accounts_balances_non_negative", "available_balance >= 0 AND reserved_balance >= 0"));
 
         builder.HasKey(x => x.Id);
+        builder.HasTenantRowLevelSecurity();
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TenantId).IsRequired();
         builder.HasIndex(x => x.TenantId);

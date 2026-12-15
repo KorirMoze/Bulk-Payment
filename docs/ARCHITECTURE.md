@@ -115,9 +115,33 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
    `TenantSessionInterceptor` runs `set_config('app.tenant_id', …)` on every connection open; `'*'` is system
    scope, and an unset value matches nothing.
 4. **The app must connect as a non-superuser role** (`payrail_app`, `NOSUPERUSER NOBYPASSRLS`). Superusers bypass
-   RLS. The migration grants `payrail_app` `SELECT/INSERT/UPDATE` on the mutable tables and only
-   `SELECT/INSERT` on `ledger_entries`.
+   RLS. Grants are not part of the migrations: `deploy/postgres/init/01-app-role.sql` creates the role and sets
+   `ALTER DEFAULT PRIVILEGES … GRANT SELECT, INSERT, UPDATE ON TABLES TO payrail_app`, so every table the owner
+   creates is reachable without `DELETE`/`TRUNCATE`. `ledger_entries` is kept append-only by its trigger, which
+   applies to every role, including the owner.
 5. Unique indexes lead with `tenant_id`, except those keyed by globally unique ids (primary keys, inbox).
+
+### Schema guards declared in the EF Core model
+
+RLS and the append-only trigger are model metadata. No raw SQL is written in migrations:
+
+```csharp
+builder.HasTenantRowLevelSecurity();                  // every tenant-owned entity
+builder.HasTenantRowLevelSecurity().IsAppendOnly();   // LedgerEntry
+```
+
+* `Persistence/Schema/PayRailAnnotations.cs` defines the `PayRail:RowLevelSecurity` and `PayRail:AppendOnly`
+  entity annotations.
+* `PayRailAnnotationProvider` (extends `NpgsqlAnnotationProvider`) moves them onto the table, so `dotnet ef
+  migrations add` writes them into the migration (`.Annotation("PayRail:AppendOnly", true)`) and the snapshot.
+  Adding or removing a guard shows up as a normal model diff.
+* `PayRailMigrationsSqlGenerator` (extends `NpgsqlMigrationsSqlGenerator`) turns those annotations into DDL on
+  `CreateTable`, `AlterTable` and `DropTable`:
+  * `ENABLE` and `FORCE ROW LEVEL SECURITY`, plus the `tenant_isolation` policy;
+  * the `{table}_reject_mutation()` function and its `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers.
+* Both services are registered with `ReplaceService` in `PersistenceSetup.Configure`, so runtime migration,
+  `dotnet ef database update` and `dotnet ef migrations script` all emit the same SQL. The schema is a single
+  `InitialCreate` migration.
 
 ### Error translation (Application never sees EF Core/Npgsql types)
 
@@ -369,7 +393,9 @@ error logs for expected duplicate-key and `xmin` conflicts are demoted to Debug 
 * Credentials that must not be committed (for example an existing Redis password) go in user-secrets or environment
   variables.
 * Migrations need an owner connection (`ConnectionStrings:PayRailAdmin`). `Database:MigrateOnStartup` is for
-  development only; production runs migrations as a separate privileged step. The app itself connects as `payrail_app`.
+  development only; production runs migrations as a separate privileged step (`dotnet ef migrations script
+  --idempotent`, or `database update`). The app itself connects as `payrail_app`. In a non-compose environment, run
+  the statements in `deploy/postgres/init/01-app-role.sql` before the first migration so default privileges apply.
 * `DevSeed` (Development only) opens funding accounts, because top-ups are Phase 2 (§11.4.4).
 * Smoke run (2026-12-15) against the real stack with `docs/samples/payroll-sample.csv` (1,200 rows):
   * every row ended terminal: 1,093 succeeded, 68 provider rejections, 27 Unknown outcomes resolved by reconciliation as not executed, 12 malformed rows

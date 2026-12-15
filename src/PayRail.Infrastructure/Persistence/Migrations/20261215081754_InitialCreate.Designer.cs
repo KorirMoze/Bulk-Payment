@@ -12,8 +12,8 @@ using PayRail.Infrastructure.Persistence;
 namespace PayRail.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(PayRailDbContext))]
-[Migration("20261215071512_InitialCreate")]
-partial class _20261215071512_InitialCreate
+[Migration("20261215081754_InitialCreate")]
+partial class _20261215081754_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -66,6 +66,8 @@ partial class _20261215071512_InitialCreate
                     {
                         t.HasCheckConstraint("ck_funding_accounts_balances_non_negative", "available_balance >= 0 AND reserved_balance >= 0");
                     });
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Batches.PayoutBatch", b =>
@@ -81,6 +83,10 @@ partial class _20261215071512_InitialCreate
                 b.Property<DateTime?>("CompletedOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("completed_on_utc");
+
+                b.Property<Guid>("CorrelationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("correlation_id");
 
                 b.Property<DateTime>("CreatedOnUtc")
                     .HasColumnType("timestamp with time zone")
@@ -154,6 +160,8 @@ partial class _20261215071512_InitialCreate
                     .HasDatabaseName("ix_payout_batches_tenant_id_source_account_id_created_on_utc");
 
                 b.ToTable("payout_batches");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Ingestion.BulkImportChunk", b =>
@@ -201,6 +209,8 @@ partial class _20261215071512_InitialCreate
                     .HasDatabaseName("ix_bulk_import_chunks_tenant_id_batch_id_chunk_index");
 
                 b.ToTable("bulk_import_chunks");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Ledger.LedgerEntry", b =>
@@ -269,6 +279,10 @@ partial class _20261215071512_InitialCreate
                     .HasDatabaseName("ix_ledger_entries_tenant_id_account_id_occurred_on_utc");
 
                 b.ToTable("ledger_entries");
+
+                b
+                    .HasAnnotation("PayRail:AppendOnly", true)
+                    .HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Payouts.PayoutItem", b =>
@@ -369,6 +383,8 @@ partial class _20261215071512_InitialCreate
                     .HasDatabaseName("ix_payout_items_tenant_id_batch_id_line_number");
 
                 b.ToTable("payout_items");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Infrastructure.Persistence.Outbox.InboxMessage", b =>

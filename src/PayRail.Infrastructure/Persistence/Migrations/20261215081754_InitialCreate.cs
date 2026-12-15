@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace PayRail.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
-public partial class _20261215071512_InitialCreate : Migration
+public partial class _20261215081754_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -26,7 +26,8 @@ public partial class _20261215071512_InitialCreate : Migration
             {
                 table.PrimaryKey("pk_funding_accounts", x => x.id);
                 table.CheckConstraint("ck_funding_accounts_balances_non_negative", "available_balance >= 0 AND reserved_balance >= 0");
-            });
+            })
+            .Annotation("PayRail:RowLevelSecurity", "tenant_id");
 
         migrationBuilder.CreateTable(
             name: "inbox_messages",
@@ -86,7 +87,9 @@ public partial class _20261215071512_InitialCreate : Migration
                     principalTable: "funding_accounts",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
-            });
+            })
+            .Annotation("PayRail:AppendOnly", true)
+            .Annotation("PayRail:RowLevelSecurity", "tenant_id");
 
         migrationBuilder.CreateTable(
             name: "payout_batches",
@@ -95,6 +98,7 @@ public partial class _20261215071512_InitialCreate : Migration
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 tenant_id = table.Column<Guid>(type: "uuid", nullable: false),
                 source_account_id = table.Column<Guid>(type: "uuid", nullable: false),
+                correlation_id = table.Column<Guid>(type: "uuid", nullable: false),
                 file_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                 storage_key = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: false),
                 currency = table.Column<string>(type: "character(3)", fixedLength: true, maxLength: 3, nullable: false),
@@ -117,7 +121,8 @@ public partial class _20261215071512_InitialCreate : Migration
                     principalTable: "funding_accounts",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
-            });
+            })
+            .Annotation("PayRail:RowLevelSecurity", "tenant_id");
 
         migrationBuilder.CreateTable(
             name: "bulk_import_chunks",
@@ -141,7 +146,8 @@ public partial class _20261215071512_InitialCreate : Migration
                     principalTable: "payout_batches",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
-            });
+            })
+            .Annotation("PayRail:RowLevelSecurity", "tenant_id");
 
         migrationBuilder.CreateTable(
             name: "payout_items",
@@ -173,7 +179,8 @@ public partial class _20261215071512_InitialCreate : Migration
                     principalTable: "payout_batches",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
-            });
+            })
+            .Annotation("PayRail:RowLevelSecurity", "tenant_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_bulk_import_chunks_batch_id",

@@ -16,7 +16,7 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215072014_AddBatchCorrelationId";
+    public override string LastMigrationId => "20261215081754_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -68,6 +68,8 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_funding_accounts_balances_non_negative", "available_balance >= 0 AND reserved_balance >= 0");
                     });
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Batches.PayoutBatch", b =>
@@ -160,6 +162,8 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_payout_batches_tenant_id_source_account_id_created_on_utc");
 
                 b.ToTable("payout_batches");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Ingestion.BulkImportChunk", b =>
@@ -207,6 +211,8 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_bulk_import_chunks_tenant_id_batch_id_chunk_index");
 
                 b.ToTable("bulk_import_chunks");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Ledger.LedgerEntry", b =>
@@ -275,6 +281,10 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_ledger_entries_tenant_id_account_id_occurred_on_utc");
 
                 b.ToTable("ledger_entries");
+
+                b
+                    .HasAnnotation("PayRail:AppendOnly", true)
+                    .HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Payouts.PayoutItem", b =>
@@ -375,6 +385,8 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_payout_items_tenant_id_batch_id_line_number");
 
                 b.ToTable("payout_items");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Infrastructure.Persistence.Outbox.InboxMessage", b =>

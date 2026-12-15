@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Application.Abstractions.Messaging;
@@ -7,6 +9,7 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Infrastructure.Persistence.Outbox;
 using PayRail.Infrastructure.Persistence.Repositories;
+using PayRail.Infrastructure.Persistence.Schema;
 
 namespace PayRail.Infrastructure.Persistence;
 
@@ -19,6 +22,8 @@ public static class PersistenceSetup
         options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
             .UseSnakeCaseNamingConvention()
+            .ReplaceService<IRelationalAnnotationProvider, PayRailAnnotationProvider>()
+            .ReplaceService<IMigrationsSqlGenerator, PayRailMigrationsSqlGenerator>()
             .AddInterceptors(TenantInterceptor)
             // Duplicate keys and xmin conflicts are expected control flow: EfUnitOfWork translates them and callers
             // log at the right level, so EF's own error logs for them are demoted.

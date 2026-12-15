@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PayRail.Domain.Batches;
 using PayRail.Domain.Payouts;
 
+using PayRail.Infrastructure.Persistence.Schema;
+
 namespace PayRail.Infrastructure.Persistence.Configurations;
 
 internal sealed class PayoutItemConfiguration : IEntityTypeConfiguration<PayoutItem>
@@ -11,6 +13,7 @@ internal sealed class PayoutItemConfiguration : IEntityTypeConfiguration<PayoutI
     {
         builder.ToTable("payout_items");
         builder.HasKey(x => x.Id);
+        builder.HasTenantRowLevelSecurity();
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.TenantId).IsRequired();
         builder.Property(x => x.RecipientIdentifier).HasMaxLength(64).IsRequired();
