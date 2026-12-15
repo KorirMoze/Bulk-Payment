@@ -51,8 +51,14 @@ internal static class ServiceCollectionExtensions
     {
         services.Configure<TenancyOptions>(configuration.GetSection(TenancyOptions.SectionName));
         services.AddSingleton<IConnectionMultiplexer>(_ =>
-            ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")
-                ?? throw new InvalidOperationException("Connection string 'Redis' is not configured.")));
+        {
+            var redis = ConfigurationOptions.Parse(configuration.GetConnectionString("Redis") is { Length: > 0 } cs
+                ? cs
+                : throw new InvalidOperationException("Connection string 'Redis' is not configured."));
+            // Keep reconnecting in the background instead of throwing at resolution; guarded endpoints fail closed (503).
+            redis.AbortOnConnectFail = false;
+            return ConnectionMultiplexer.Connect(redis);
+        });
         services.AddIdempotentShield(configuration, options => options.ScopeResolver = http =>
         {
             var tenant = http.RequestServices.GetRequiredService<ITenantContext>();

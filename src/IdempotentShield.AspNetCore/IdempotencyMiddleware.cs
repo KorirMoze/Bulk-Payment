@@ -31,8 +31,9 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idempot
 {
     public const string ReplayedHeader = "Idempotent-Replayed";
 
-    public async Task InvokeAsync(HttpContext context, IIdempotencyStore store)
+    public async Task InvokeAsync(HttpContext context)
     {
+        // The store is resolved only for guarded endpoints, so a Redis outage never affects docs, health checks or reads.
         if (context.GetEndpoint()?.Metadata.GetMetadata<RequireIdempotencyMetadata>() is null)
         {
             await next(context);
@@ -58,9 +59,11 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, IOptions<Idempot
         var redisKey = $"{o.RedisKeyPrefix}:{scope}:{context.Request.Path.Value}:{key}";
         var fingerprint = await FingerprintAsync(context.Request, context.RequestAborted);
 
+        IIdempotencyStore store;
         BeginResult begin;
         try
         {
+            store = context.RequestServices.GetRequiredService<IIdempotencyStore>();
             begin = await store.BeginAsync(redisKey, fingerprint, o.LockTtl);
         }
         catch (Exception ex) when (ex is StackExchange.Redis.RedisException or TimeoutException)
