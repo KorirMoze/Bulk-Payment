@@ -327,6 +327,25 @@ API tokens are never logged, and recipients are masked (`2547****5104`).
 | `GET /accounts/{id}` | API key | – | `GetFundingAccountHandler` | balances |
 | `POST /webhooks/providers/{providerCode}` | HMAC signature | inbox (provider event id) | `ProviderWebhookHandler` | `200 {outcome}` |
 | `GET /health/live`, `GET /health/ready` | – | – | health checks (PostgreSQL) | `200` |
+| `GET /openapi/v1.json`, `GET /swagger` | – | – | OpenAPI document + Swagger UI | Development, or `OpenApi:Enabled=true` |
+
+### API documentation
+
+`Microsoft.AspNetCore.OpenApi` generates the document. Swagger UI (`Swashbuckle.AspNetCore.SwaggerUI`) only renders
+it. Two transformers in `PayRail.Api/OpenApi/` describe what the edge middleware enforces but endpoint metadata
+cannot express:
+
+* **`ApiKeySecurityTransformer`:**
+  * declares the `ApiKey` scheme (`X-Api-Key`), which Swagger UI exposes as **Authorize**;
+  * requires it on every tenant endpoint, but not on provider webhooks, which use HMAC.
+* **`EdgeHeadersOperationTransformer`** adds header parameters:
+  * `Idempotency-Key` (required) on `.RequireIdempotencyKey()` endpoints;
+  * `X-Signature` on `.RequireWebhookSignature()` endpoints;
+  * optional `X-Correlation-Id` everywhere.
+
+  Header names come from the same options the middleware reads.
+
+The docs are not exposed outside Development unless `OpenApi:Enabled` is set (covered by `OpenApiTests`).
 
 Both create endpoints render to the same canonical CSV and ingestion path. The batch id is
 `DeterministicId("{tenantId}:batch:{Idempotency-Key}")`, so even if Redis loses its state a retry maps onto the same

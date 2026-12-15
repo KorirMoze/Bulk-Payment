@@ -8,6 +8,7 @@ using OpenTelemetry.Trace;
 using PayRail.Api;
 using PayRail.Api.Endpoints;
 using PayRail.Api.Middleware;
+using PayRail.Api.OpenApi;
 using PayRail.Application;
 using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Infrastructure;
@@ -25,7 +26,12 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 });
 builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<ApiKeySecurityTransformer>();
+    options.AddOperationTransformer<ApiKeySecurityTransformer>();
+    options.AddOperationTransformer<EdgeHeadersOperationTransformer>();
+});
 
 builder.Services.AddPayRailApplication();
 builder.Services.AddPayRailInfrastructure(builder.Configuration);
@@ -81,9 +87,16 @@ app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseRouting();
 app.UseIdempotentShield();
 
-if (app.Environment.IsDevelopment())
+// API docs: on in Development; elsewhere only when OpenApi:Enabled is set explicitly.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "PayRail API v1");
+        options.DocumentTitle = "PayRail API";
+        options.EnablePersistAuthorization();
+    });
 }
 
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });

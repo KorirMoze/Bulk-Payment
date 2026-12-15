@@ -31,6 +31,10 @@ dotnet run --project src/PayRail.Api       # http://localhost:5080, migrates + s
 Development config seeds tenant `11111111-…` (API key `dev-tenant-key`) with account
 `22222222-2222-2222-2222-222222222222` holding KES 5,000,000.
 
+Swagger UI is at <http://localhost:5080/swagger> (OpenAPI document: `/openapi/v1.json`). Click **Authorize** and enter
+`dev-tenant-key`. Batch creation also asks for an `Idempotency-Key`: use any new value per batch, and reuse it to see
+the replay.
+
 ```bash
 curl -H "X-Api-Key: dev-tenant-key" -H "Idempotency-Key: $(uuidgen)" \
      -F sourceAccountId=22222222-2222-2222-2222-222222222222 -F currency=KES \
