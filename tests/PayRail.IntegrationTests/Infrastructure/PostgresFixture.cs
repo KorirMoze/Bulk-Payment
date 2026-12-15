@@ -19,8 +19,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     public const string AppRole = "payrail_app";
     private const string AppPassword = "payrail_app_pw";
 
+    // Every test gets its own database, and therefore its own connection pool, and test classes run in parallel with
+    // their hosts' workers polling. The default of 100 connections is too tight for the whole suite.
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("payrail")
+        .WithCommand("-c", "max_connections=500")
         .Build();
 
     public string AdminConnectionString => _container.GetConnectionString();

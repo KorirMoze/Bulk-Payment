@@ -524,7 +524,7 @@ PayRail runs as two processes that share one database and one folder of uploaded
 ```text
  API                                 database                        Worker
  ───                                 ────────                        ──────
- POST /upload ──► file + batch row ─► payout_batches (Uploaded) ──►  BatchIngestionJob
+ POST /upload ──► file + batch row ─► payout_batches (Uploaded) ──►  BatchIngestionWorker
                                                                         │ items, reservations,
                                      outbox_messages ◄──────────────────┘ outbox rows
                                            │
@@ -532,8 +532,8 @@ PayRail runs as two processes that share one database and one folder of uploaded
                                                                                              │
                                      payout_items ◄── settle / compensate ◄── saga consumers ◄┘
                                            ▲
-                                           └──── PayoutReconciliationJob (unclear outcomes)
- GET /payout-batches/{id} ◄───────── payout_batches ◄────────────── BatchFinalizerJob
+                                           └──── PayoutReconciliationWorker (unclear outcomes)
+ GET /payout-batches/{id} ◄───────── payout_batches ◄────────────── BatchFinalizerWorker
 ```
 
 The processes never call each other. Everything passes through committed database rows, plus the broker inside the
@@ -547,16 +547,34 @@ services
     .AddPayRailDataStores(configuration)           // PostgreSQL + uploaded files (shared with the API)
     .AddPayRailPaymentProviders(configuration)     // the payout rail
     .AddPayRailMessaging(configuration)            // outbox dispatcher + saga consumers
-    .AddPayoutJobs(configuration);                 // ingestion, reconciliation, finalizer (Jobs/)
+    .AddPayRailPollingWorkers(configuration);      // ingestion, reconciliation, finalizer
 ```
 
-| Background job | Where | Switch |
+### Worker + WorkerService
+
+Each polling job is a pair, the same shape as `OutboxDispatcherWorker` + `OutboxDispatcher`:
+
+| | Folder | Answers | Contains |
+| :--- | :--- | :--- | :--- |
+| **Worker** | `PayRail.Worker/Workers/` | *When* does it run? | A `BackgroundService` built on `PollingWorker<TService>`: the on/off switch and the interval. No business logic. |
+| **WorkerService** | `PayRail.Worker/Services/` | *What* does one run do? | `IWorkerService.RunOnceAsync`: find what is due across all tenants, then process each item in its own tenant scope, so one failure never blocks the rest. |
+| **Use case** | `PayRail.Application/` | *What are the rules?* | Ingestion, finalization or reconciliation of one batch or item. |
+
+`PollingWorker<TService>` holds the loop in one place:
+
+* run once at startup, then every `PollInterval`;
+* if a pass fails, log it and try again on the next tick, so a failure never stops the worker;
+* if disabled in configuration, log that and do nothing.
+
+`PollingWorkerTests` covers all three behaviors.
+
+| Worker | WorkerService | Switch |
 | :--- | :--- | :--- |
-| `BatchIngestionJob` | `PayRail.Worker/Jobs/` | `Workers:Ingestion:Enabled` |
-| `OutboxDispatcherWorker` | `PayRail.Infrastructure/Messaging/` (broker plumbing) | `Outbox:Enabled` |
-| RabbitMQ / Service Bus consumer host | `PayRail.Infrastructure/Messaging/` | `Messaging:ConsumersEnabled` |
-| `PayoutReconciliationJob` | `PayRail.Worker/Jobs/` | `Reconciliation:Enabled` |
-| `BatchFinalizerJob` | `PayRail.Worker/Jobs/` | `Workers:Finalizer:Enabled` |
+| `BatchIngestionWorker` | `BatchIngestionWorkerService` → `BatchIngestionService` | `Workers:Ingestion:Enabled` |
+| `PayoutReconciliationWorker` | `PayoutReconciliationWorkerService` → `PayoutReconciliationService` | `Reconciliation:Enabled` |
+| `BatchFinalizerWorker` | `BatchFinalizerWorkerService` → `BatchFinalizer` | `Workers:Finalizer:Enabled` |
+| `OutboxDispatcherWorker` (Infrastructure) | `OutboxDispatcher` | `Outbox:Enabled` |
+| RabbitMQ / Service Bus consumer host (Infrastructure) | push-based: one saga consumer per event | `Messaging:ConsumersEnabled` |
 
 All jobs are safe to run as several copies at once:
 

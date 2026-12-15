@@ -1,7 +1,7 @@
-namespace PayRail.Worker.Jobs;
+namespace PayRail.Worker;
 
-/// <summary>Settings for <see cref="BatchIngestionJob"/> (<c>Workers:Ingestion</c>).</summary>
-public sealed class IngestionJobOptions
+/// <summary>Settings for <see cref="Workers.BatchIngestionWorker"/> (<c>Workers:Ingestion</c>).</summary>
+public sealed class IngestionWorkerOptions
 {
     public const string SectionName = "Workers:Ingestion";
 
@@ -15,8 +15,8 @@ public sealed class IngestionJobOptions
     public int BatchesPerPoll { get; set; } = 10;
 }
 
-/// <summary>Settings for <see cref="BatchFinalizerJob"/> (<c>Workers:Finalizer</c>).</summary>
-public sealed class FinalizerJobOptions
+/// <summary>Settings for <see cref="Workers.BatchFinalizerWorker"/> (<c>Workers:Finalizer</c>).</summary>
+public sealed class FinalizerWorkerOptions
 {
     public const string SectionName = "Workers:Finalizer";
 

@@ -1,10 +1,11 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PayRail.Application;
 using PayRail.Application.Abstractions.Operations;
 using PayRail.Application.Reconciliation;
 using PayRail.Infrastructure;
 using PayRail.Infrastructure.Observability;
-using PayRail.Worker.Jobs;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using PayRail.Worker.Services;
+using PayRail.Worker.Workers;
 
 namespace PayRail.Worker;
 
@@ -12,11 +13,11 @@ namespace PayRail.Worker;
 /// Everything the worker runs, in one place, so <c>Program.cs</c> and the integration tests start exactly the same
 /// thing. Read top to bottom, it follows the money:
 /// <code>
-/// uploaded file ──► BatchIngestionJob ──► outbox ──► OutboxDispatcher ──► broker
-///                                                                          │
-///        BatchFinalizerJob ◄── items Succeeded/Failed ◄── saga consumers ◄─┘
-///                                       ▲
-///                 PayoutReconciliationJob (unclear outcomes)
+/// uploaded file ──► BatchIngestionWorker ──► outbox ──► OutboxDispatcherWorker ──► broker
+///                                                                                   │
+///        BatchFinalizerWorker ◄── payouts Succeeded/Failed ◄── saga consumers ◄─────┘
+///                                         ▲
+///                    PayoutReconciliationWorker (unclear outcomes)
 /// </code>
 /// </summary>
 public static class WorkerSetup
@@ -29,28 +30,34 @@ public static class WorkerSetup
             .AddPayRailPayoutProcessing()                  // use cases: ingest, pay, reconcile, finalize
             .AddPayRailDataStores(configuration)           // PostgreSQL + uploaded files (shared with the API)
             .AddPayRailPaymentProviders(configuration)     // the payout rail: chaos mock, mobile money or bank
-            .AddPayRailMessaging(configuration)            // outbox dispatcher + saga consumers on the broker
-            .AddPayoutJobs(configuration);                 // ingestion, reconciliation, finalizer (Jobs/)
+            .AddPayRailMessaging(configuration)            // OutboxDispatcherWorker + saga consumers on the broker
+            .AddPayRailPollingWorkers(configuration);      // ingestion, reconciliation, finalizer
     }
 
     /// <summary>
-    /// The scheduled jobs in <c>Jobs/</c>. Each one polls on its own interval and can be switched off:
+    /// Each polling job is a pair: a <b>Worker</b> (<c>Workers/</c>: when to run) and a <b>WorkerService</b>
+    /// (<c>Services/</c>: what one run does). Each can be switched off:
     /// <list type="table">
-    /// <item><term>BatchIngestionJob</term><description><c>Workers:Ingestion:Enabled</c></description></item>
-    /// <item><term>PayoutReconciliationJob</term><description><c>Reconciliation:Enabled</c></description></item>
-    /// <item><term>BatchFinalizerJob</term><description><c>Workers:Finalizer:Enabled</c></description></item>
+    /// <item><term>BatchIngestionWorker</term><description><c>Workers:Ingestion:Enabled</c></description></item>
+    /// <item><term>PayoutReconciliationWorker</term><description><c>Reconciliation:Enabled</c></description></item>
+    /// <item><term>BatchFinalizerWorker</term><description><c>Workers:Finalizer:Enabled</c></description></item>
     /// </list>
     /// </summary>
-    private static IServiceCollection AddPayoutJobs(this IServiceCollection services, IConfiguration configuration)
+    private static IServiceCollection AddPayRailPollingWorkers(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<IngestionJobOptions>(configuration.GetSection(IngestionJobOptions.SectionName));
+        services.Configure<IngestionWorkerOptions>(configuration.GetSection(IngestionWorkerOptions.SectionName));
         services.Configure<ReconciliationOptions>(configuration.GetSection(ReconciliationOptions.SectionName));
-        services.Configure<FinalizerJobOptions>(configuration.GetSection(FinalizerJobOptions.SectionName));
+        services.Configure<FinalizerWorkerOptions>(configuration.GetSection(FinalizerWorkerOptions.SectionName));
         services.TryAddSingleton<IOperationalAlerts, OperationalAlerts>();
 
-        services.AddHostedService<BatchIngestionJob>();
-        services.AddHostedService<PayoutReconciliationJob>();
-        services.AddHostedService<BatchFinalizerJob>();
+        services.AddSingleton<BatchIngestionWorkerService>();
+        services.AddHostedService<BatchIngestionWorker>();
+
+        services.AddSingleton<PayoutReconciliationWorkerService>();
+        services.AddHostedService<PayoutReconciliationWorker>();
+
+        services.AddSingleton<BatchFinalizerWorkerService>();
+        services.AddHostedService<BatchFinalizerWorker>();
         return services;
     }
 }
