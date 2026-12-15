@@ -1,11 +1,14 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PayRail.Application.Abstractions.Messaging;
+using PayRail.Application.Abstractions.Operations;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Application.Abstractions.Storage;
+using PayRail.Application.Reconciliation;
 using PayRail.Infrastructure.Messaging;
 using PayRail.Infrastructure.Messaging.AzureServiceBus;
 using PayRail.Infrastructure.Messaging.RabbitMq;
+using PayRail.Infrastructure.Observability;
 using PayRail.Infrastructure.Persistence;
 using PayRail.Infrastructure.Providers;
 using PayRail.Infrastructure.Storage;
@@ -68,13 +71,37 @@ public static class DependencyInjection
         return services;
     }
 
+    /// <summary>
+    /// Registers the active rail (<c>Providers:Active</c>). Multi-provider routing is Phase 2 (§11.5.3).
+    /// </summary>
     public static IServiceCollection AddPayRailProviders(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<ChaosMockProviderOptions>(configuration.GetSection(ChaosMockProviderOptions.SectionName));
         services.AddSingleton<ChaosMockProvider>();
-        services.AddSingleton<IPayoutProviderAdapter>(sp => sp.GetRequiredService<ChaosMockProvider>());
+
+        var active = configuration["Providers:Active"] ?? ChaosMockProvider.Code;
+        switch (active)
+        {
+            case ChaosMockProvider.Code:
+                services.AddSingleton<IPayoutProviderAdapter>(sp => sp.GetRequiredService<ChaosMockProvider>());
+                break;
+            case MobileMoneyAdapter.Code:
+                services.AddProviderClient<MobileMoneyAdapter>(MobileMoneyAdapter.Code, Bind(configuration, "Providers:MobileMoney"));
+                services.AddTransient<IPayoutProviderAdapter>(sp => sp.GetRequiredService<MobileMoneyAdapter>());
+                break;
+            case BankTransferAdapter.Code:
+                services.AddProviderClient<BankTransferAdapter>(BankTransferAdapter.Code, Bind(configuration, "Providers:BankTransfer"));
+                services.AddTransient<IPayoutProviderAdapter>(sp => sp.GetRequiredService<BankTransferAdapter>());
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown provider '{active}'.");
+        }
+
         return services;
     }
+
+    private static HttpProviderOptions Bind(IConfiguration configuration, string section) =>
+        configuration.GetSection(section).Get<HttpProviderOptions>() ?? new HttpProviderOptions();
 
     public static IServiceCollection AddPayRailWorkers(this IServiceCollection services, IConfiguration configuration)
     {
@@ -82,6 +109,9 @@ public static class DependencyInjection
         services.AddHostedService<BatchIngestionWorker>();
         services.Configure<FinalizerWorkerOptions>(configuration.GetSection(FinalizerWorkerOptions.SectionName));
         services.AddHostedService<BatchFinalizerWorker>();
+        services.Configure<ReconciliationOptions>(configuration.GetSection(ReconciliationOptions.SectionName));
+        services.AddHostedService<PayoutReconciliationWorker>();
+        services.AddSingleton<IOperationalAlerts, OperationalAlerts>();
         return services;
     }
 }

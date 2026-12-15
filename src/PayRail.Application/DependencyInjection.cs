@@ -3,6 +3,7 @@ using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Batches;
 using PayRail.Application.Ingestion;
 using PayRail.Application.Payouts;
+using PayRail.Application.Reconciliation;
 using PayRail.Contracts;
 
 namespace PayRail.Application;
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddSingleton<IBulkPayoutStreamReader, CsvPayoutStreamReader>();
         services.AddScoped<BatchIngestionService>();
         services.AddScoped<BatchFinalizer>();
+        services.AddScoped<PayoutReconciliationService>();
 
         services.AddScoped<IIntegrationEventConsumer<PayoutItemRequestedEvent>, PayoutDisbursementConsumer>();
         services.AddScoped<IIntegrationEventConsumer<PayoutItemSucceededEvent>, PayoutSettlementConsumer>();

@@ -3,6 +3,7 @@ using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Contracts;
 using PayRail.Domain.Accounts;
+using PayRail.Domain.Batches;
 using PayRail.Domain.Ledger;
 using PayRail.Domain.Payouts;
 
@@ -12,7 +13,7 @@ namespace PayRail.Application.Tests.Fakes;
 /// Minimal in-memory persistence for handler tests. Inbox/outbox rows are "flushed" on SaveChanges, where a
 /// duplicate key raises <see cref="DuplicateKeyException"/> just like PostgreSQL.
 /// </summary>
-public sealed class InMemoryStore : IUnitOfWork, IInbox, IOutbox, IPayoutItemRepository, IFundingAccountRepository, ILedgerEntryRepository
+public sealed class InMemoryStore : IUnitOfWork, IInbox, IOutbox, IPayoutItemRepository, IFundingAccountRepository, ILedgerEntryRepository, IPayoutBatchRepository
 {
     private readonly List<(Guid, string)> _pendingInbox = [];
     private readonly List<ITenantScopedEvent> _pendingOutbox = [];
@@ -26,6 +27,8 @@ public sealed class InMemoryStore : IUnitOfWork, IInbox, IOutbox, IPayoutItemRep
     public Dictionary<Guid, FundingAccount> Accounts { get; } = [];
 
     public List<LedgerEntry> Ledger { get; } = [];
+
+    public Dictionary<Guid, PayoutBatch> Batches { get; } = [];
 
     public int Commits { get; private set; }
 
@@ -90,6 +93,13 @@ public sealed class InMemoryStore : IUnitOfWork, IInbox, IOutbox, IPayoutItemRep
     void IFundingAccountRepository.Add(FundingAccount account) => Accounts[account.Id] = account;
 
     void ILedgerEntryRepository.Add(LedgerEntry entry) => Ledger.Add(entry);
+
+    Task<PayoutBatch?> IPayoutBatchRepository.GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Batches.GetValueOrDefault(id));
+
+    void IPayoutBatchRepository.Add(PayoutBatch batch) => Batches[batch.Id] = batch;
+
+    Task<IReadOnlyList<BatchRef>> IPayoutBatchRepository.ListByStatusAsync(IReadOnlyCollection<BatchStatus> statuses, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BatchRef>>(Batches.Values.Where(b => statuses.Contains(b.Status)).Take(limit).Select(b => new BatchRef(b.Id, b.TenantId)).ToList());
 
     private sealed class Transaction(InMemoryStore store) : IUnitOfWorkTransaction
     {

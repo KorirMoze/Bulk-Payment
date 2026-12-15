@@ -249,3 +249,43 @@ consumer span.
 `ChaosMockProvider` (`Providers:ChaosMock`) uses weighted Settled/Accepted/Rejected/Unknown outcomes. It honors
 the idempotency key (a repeat call returns the original outcome) and secretly pays a configurable share of
 Unknown outcomes, so reconciliation has something to discover.
+
+## 6. Reconciliation (§4.3)
+
+`PayoutReconciliationWorker` (system scope) lists items in `Processing` with `updated_on_utc` older than
+`Reconciliation:StuckThreshold` (15 min, via index `(status, updated_on_utc)`). For each one,
+`PayoutReconciliationService` runs in the item's tenant scope and calls `GetStatusAsync(payoutItemId)`:
+
+| Provider state | Action |
+| :--- | :--- |
+| `Succeeded` | stage `PayoutItemSucceededEvent` (deterministic id; a duplicate is a no-op) |
+| `Failed` | stage `PayoutItemFailedEvent` |
+| `Pending` / `NotFound` / `Unknown` | nothing. Past `Reconciliation:MaxAge` (24 h, `TODO(decision)`), `IOperationalAlerts` raises a critical alert + `payrail.items.stuck_processing`. **The item is never failed automatically.** |
+
+Events carry the batch's correlation id. `TODO(decision)`: `NotFound` after a crash between `MarkProcessing` and the
+provider call could be resolved by re-sending with the same idempotency key. Until that is confirmed, it escalates.
+
+## 7. Provider adapters & resilience (§7.3)
+
+`Providers:Active` selects one rail: `chaos-mock` (default), `mobile-money` or `bank-transfer`. Routing and failover
+across rails is Phase 2.
+
+`MobileMoneyAdapter` and `BankTransferAdapter` share `HttpPayoutProviderAdapter`. They POST `payouts` with
+`Idempotency-Key: {PayoutItem.Id}` and GET `payouts/{id}`. `TODO(decision)`: the canonical JSON shape is a
+placeholder until provider schemas are confirmed.
+
+Pipeline (`Microsoft.Extensions.Http.Resilience`, outermost first):
+
+1. total timeout (`TotalTimeout`, 45 s)
+2. retry: exponential backoff + jitter, `MaxRetryAttempts` 3. Transient = `408, 429, 500, 502, 503, 504`,
+   `HttpRequestException`, attempt timeout. **A POST is retried only if it carries the idempotency key.**
+3. circuit breaker on the same transient set (failure ratio 0.5, min throughput 10, break 30 s)
+4. per-attempt timeout (`AttemptTimeout`, 10 s)
+
+| Response | Classification |
+| :--- | :--- |
+| 2xx `settled` (with reference) / `accepted` / `rejected` | Settled / Accepted / TerminalRejection |
+| 400, 404, 422 | TerminalRejection (not retried) |
+| 401/403 (error log), 409, transient after retries, timeouts, resets, open circuit, unparseable 2xx | Unknown |
+
+API tokens are never logged, and recipients are masked (`2547****5104`).

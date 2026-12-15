@@ -132,6 +132,34 @@ public sealed class EndToEndSagaTests(PostgresFixture postgres, RabbitMqFixture 
         await host.StopAsync(Ct);
     }
 
+    [Fact]
+    public async Task Reconciliation_resolves_unknown_outcomes_without_paying_twice()
+    {
+        var (host, db, storage) = await StartHostAsync(new()
+        {
+            ["Providers:ChaosMock:SettledWeight"] = "0",
+            ["Providers:ChaosMock:RejectedWeight"] = "0",
+            ["Providers:ChaosMock:AcceptedWeight"] = "0",
+            ["Providers:ChaosMock:UnknownWeight"] = "1",
+            ["Providers:ChaosMock:UnknownPaidRatio"] = "0.5",
+            ["Reconciliation:StuckThreshold"] = "00:00:01",
+            ["Reconciliation:PollInterval"] = "00:00:00.500",
+        });
+        using var _ = host;
+        var (_, accountId, batchId) = await UploadAsync(host, storage, IngestionHarness.BuildCsv(20, amount: _ => "50"), balance: 5_000m);
+
+        await WaitUntilAsync(async () => await postgres.ScalarAsync<string>($"SELECT status FROM payout_batches WHERE id = '{batchId}'", db) is "Completed" or "PartiallyFailed" or "Failed", TimeSpan.FromSeconds(60));
+
+        var chaos = host.Services.GetRequiredService<ChaosMockProvider>();
+        var succeeded = await postgres.ScalarAsync<long>($"SELECT count(*) FROM payout_items WHERE batch_id = '{batchId}' AND status = 'Succeeded'", db);
+        Assert.Equal(20, chaos.Calls);
+        Assert.Equal(chaos.ExecutedPayouts, succeeded);
+        Assert.Equal(0m, await postgres.ScalarAsync<decimal>($"SELECT reserved_balance FROM funding_accounts WHERE id = '{accountId}'", db));
+        Assert.Equal(5_000m - (succeeded * 50m), await postgres.ScalarAsync<decimal>($"SELECT available_balance FROM funding_accounts WHERE id = '{accountId}'", db));
+        await AssertReconcilesAsync(db, accountId);
+        await host.StopAsync(Ct);
+    }
+
     private async Task AssertReconcilesAsync(string db, Guid accountId)
     {
         var ledgerReserved = await postgres.ScalarAsync<decimal>($"""
