@@ -1,0 +1,13 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+TestResults/
+*.trx
+coverage*/
+.DS_Store
+/storage/
+appsettings.*.local.json

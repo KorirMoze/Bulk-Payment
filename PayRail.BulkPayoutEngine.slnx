@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PayRail.Contracts/PayRail.Contracts.csproj" />
+    <Project Path="src/PayRail.Domain/PayRail.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PayRail.Domain.Tests/PayRail.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
