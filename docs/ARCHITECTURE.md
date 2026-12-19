@@ -13,6 +13,7 @@
 | 2026-12-15 | Tests run on **Microsoft.Testing.Platform** (xunit.v3). | VSTest is no longer supported by `dotnet test` on .NET 10+ SDKs. |
 | 2026-12-15 | **Controllers instead of Minimal APIs** at the HTTP edge. | Team preference. AGENTS.md §7.1 updated. Same routes, DTOs, guards and ProblemDetails. |
 | 2026-12-15 | **Separate `PayRail.Worker` process** for all background work. | The API is web-only. Each can be scaled and deployed on its own. |
+| 2026-12-19 | **Nuxt web app** in `web/`, talking to the API through its own server. | The tenant API key stays on the Nuxt server and never reaches the browser. |
 
 ## 2. Domain model
 
@@ -687,3 +688,43 @@ section name, a set of related request/response DTOs.
 * `PayRailApiFactory` adds `AddPayRailWorker` to the test API host, so API tests can watch a batch get ingested and
   finalized. In production the two stay separate.
 
+## 11. Web app (`web/`)
+
+A Nuxt 4 app (Vue 3, Tailwind v4) with three screens, built from the Stitch designs:
+
+| Page | Route | Reads |
+| :--- | :--- | :--- |
+| Payouts overview | `/` | `ops/summary` (current month in EAT), `accounts`, `payout-batches?take=10`, plus the selected batch and its ledger summary |
+| New batch | `/batches/new` | `accounts`, `payout-batches/template`; posts `payout-batches/upload` |
+| Batch detail | `/batches/{id}` | the batch, `items`, `status-history`, `ledger-summary`, `items/export`. Polls every 4 s until the batch is terminal. |
+
+### The browser never calls the API directly
+
+```text
+ browser ──► Nuxt server  /api/payrail/<path> ──► PayRail.Api  /api/v1/<path>
+             (adds X-Api-Key from runtime config)
+```
+
+`web/server/api/payrail/[...path].ts` is a small proxy (backend-for-frontend):
+
+* **Allowlist.** It forwards only the GET routes the screens use, plus `POST payout-batches/upload`. Anything else is
+  a `404`.
+* **Headers.** It copies only `Accept`, `Content-Type`, `Content-Length`, `Idempotency-Key` and `X-Correlation-Id`.
+  Browser cookies and other headers never reach the API.
+* **Key.** It adds `X-Api-Key` from `NUXT_PAYRAIL_API_KEY`. If the key isn't set it returns `500` instead of calling
+  the API without one.
+* **Uploads** are streamed, not buffered.
+
+The upload page makes a new `Idempotency-Key` for each chosen file, so a double click or a retry replays the first
+`202` instead of creating a second batch.
+
+**Not done yet (`TODO(decision)`):** there is no user sign-in. Anyone who can open the Nuxt app acts as the tenant
+whose key it holds, so run it on localhost only until users and roles (§11.6.2) are built.
+
+### What the screens leave out for now
+
+* Validate and Review & Approve steps: they need dry-run preview and maker-checker (§11.2).
+* Account names: accounts have no display name yet, so the UI shows currency and a short id.
+* Channel: payout items don't record a channel yet.
+* Rows that couldn't be read are stored with amount 0, so the UI shows "—" for their amount.
+* The CSV export masks recipients, so it can't be fixed and uploaded again as it is.

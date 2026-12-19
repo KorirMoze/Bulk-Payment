@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+/*
+ * PayRail design tokens, from the Stitch design system (DESIGN.md): espresso ink, oat surfaces, crimson only for
+ * failures, hairline borders and no shadows. Status colours are semantic and always paired with a label.
+ */
+@theme {
+  --color-primary: #271310;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #3e2723;
+  --color-secondary: #6a5b58;
+  --color-tertiary: #b91c1c;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  --color-surface: #fff8f6;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #faf2f0;
+  --color-surface-container: #f4eceb;
+  --color-surface-container-high: #eee6e5;
+  --color-on-surface: #1e1b1a;
+  --color-on-surface-variant: #504442;
+  --color-outline: #827472;
+  --color-outline-variant: #d3c3c0;
+
+  --color-success: #15803d;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #14532d;
+  --color-warning: #b45309;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #78350f;
+
+  --font-headline: "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--letter-spacing: -0.3px;
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 24px;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-label-lg: 13px;
+  --text-label-lg--line-height: 18px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-mono-md: 13px;
+  --text-mono-md--line-height: 18px;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-page-margin: 32px;
+
+  --radius-sm: 4px;
+  --radius-DEFAULT: 6px;
+}
+
+@layer base {
+  body {
+    @apply bg-surface font-body text-on-surface antialiased;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -64,6 +64,20 @@ curl -H "X-Api-Key: dev-tenant-key" "http://localhost:5080/api/v1/payout-batches
 curl -H "X-Api-Key: dev-tenant-key" http://localhost:5080/api/v1/accounts/22222222-2222-2222-2222-222222222222
 ```
 
+### Web app
+
+With the API and worker running, start the Nuxt app in a third terminal:
+
+```bash
+cd web
+cp .env.example .env    # NUXT_PAYRAIL_API_BASE and NUXT_PAYRAIL_API_KEY (dev-tenant-key)
+npm install
+npm run dev             # http://localhost:3000
+```
+
+The browser talks only to the Nuxt server, which adds the API key. There is no sign-in yet, so keep it on localhost.
+See [docs/ARCHITECTURE.md §11](docs/ARCHITECTURE.md#11-web-app-web).
+
 Logs use Serilog: a readable console in Development, JSON elsewhere. Change levels under `Serilog:MinimumLevel` in
 appsettings, for example `"Override": { "PayRail": "Debug" }`.
 
