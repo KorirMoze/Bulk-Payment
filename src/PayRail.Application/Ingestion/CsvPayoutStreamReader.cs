@@ -96,7 +96,11 @@ public sealed partial class CsvPayoutStreamReader : IBulkPayoutStreamReader
             return Invalid(lineNumber, recipient, null, $"External reference exceeds {MaxExternalReferenceLength} characters.");
         }
 
-        if (rawAmount is null || !decimal.TryParse(rawAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+        // NumberStyles.Number accepts a comma anywhere ("3,450,00" parses as 345000), which would pay 100x the
+        // intended amount. Check the shape first: plain digits or commas every three digits, then an optional decimal part.
+        if (rawAmount is null
+            || !AmountPattern().IsMatch(rawAmount)
+            || !decimal.TryParse(rawAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
         {
             return Invalid(lineNumber, recipient, reference, "Amount is not a valid number.");
         }
@@ -128,6 +132,10 @@ public sealed partial class CsvPayoutStreamReader : IBulkPayoutStreamReader
 
     [GeneratedRegex(@"^\+?[0-9A-Za-z][0-9A-Za-z\-]{3,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex RecipientPattern();
+
+    /// <summary>"1234.56", "1,234.56", ".5", "-5" (rejected later as not positive). Not "3,450,00", "1,2,3" or "3.450,00".</summary>
+    [GeneratedRegex(@"^[+-]?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex AmountPattern();
 
     private sealed record HeaderMap(int ColumnCount, int Recipient, int Amount, int Currency, int? Reference, int? Name)
     {

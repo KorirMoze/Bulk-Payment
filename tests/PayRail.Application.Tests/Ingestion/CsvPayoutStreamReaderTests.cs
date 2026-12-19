@@ -69,7 +69,31 @@ public sealed class CsvPayoutStreamReaderTests
     }
 
     [Theory]
+    [InlineData("3450", "3450")]
+    [InlineData("3450.00", "3450.00")]
+    [InlineData("\"3,450.00\"", "3450.00")]
+    [InlineData("\"1,234,567.89\"", "1234567.89")]
+    [InlineData("\"100,000\"", "100000")]
+    [InlineData(".5", "0.50")]
+    [InlineData("+20", "20")]
+    public async Task Accepts_plain_and_correctly_grouped_amounts(string amount, string expected)
+    {
+        var row = Assert.Single(await ReadAllAsync($"recipient_identifier,amount,currency\n254712345104,{amount},KES\n"));
+
+        Assert.True(row.IsValid, row.Error);
+        Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), row.Amount!.Value.Amount);
+    }
+
+    [Theory]
     [InlineData("254712345104,abc,KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,\"3,450,00\",KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,\"1,2,3\",KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,\"3.450,00\",KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,\"12,34\",KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,\"1,000,0000.00\",KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,\",100\",KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,100.,KES", "Amount is not a valid number.")]
+    [InlineData("254712345104,5-,KES", "Amount is not a valid number.")]
     [InlineData("254712345104,-5,KES", "greater than zero")]
     [InlineData("254712345104,0.001,KES", "greater than zero")]
     [InlineData("254712345104,10,XYZ", "not supported")]
