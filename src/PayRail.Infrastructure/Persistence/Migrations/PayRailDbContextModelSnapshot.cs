@@ -16,7 +16,7 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219025550_AddPayoutBatchStatusChanges";
+    public override string LastMigrationId => "20261219035550_AddPayoutBatchListIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -278,6 +278,9 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Status", "CreatedOnUtc")
                     .HasDatabaseName("ix_payout_batches_status_created_on_utc");
+
+                b.HasIndex("TenantId", "CreatedOnUtc", "Id")
+                    .HasDatabaseName("ix_payout_batches_tenant_id_created_on_utc_id");
 
                 b.HasIndex("TenantId", "SourceAccountId", "CreatedOnUtc")
                     .HasDatabaseName("ix_payout_batches_tenant_id_source_account_id_created_on_utc");

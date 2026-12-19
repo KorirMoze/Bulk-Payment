@@ -146,7 +146,7 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
 | Table | PK | Constraints & indexes | Concurrency | RLS |
 | :--- | :--- | :--- | :--- | :--- |
 | `funding_accounts` | `id` | `CHECK (available_balance >= 0 AND reserved_balance >= 0)`; `(tenant_id)` | `xmin` | yes |
-| `payout_batches` | `id` | `(tenant_id, source_account_id, created_on_utc)`; `(status, created_on_utc)` | `xmin` | yes |
+| `payout_batches` | `id` | `(tenant_id, source_account_id, created_on_utc)`; `(status, created_on_utc)`; `(tenant_id, created_on_utc, id)` for the batch list | `xmin` | yes |
 | `payout_items` | `id` | `UNIQUE (tenant_id, batch_id, line_number)`; `UNIQUE (tenant_id, batch_id, external_reference) WHERE external_reference IS NOT NULL`; `(batch_id, status)`; `(status, updated_on_utc)` | `xmin` | yes |
 | `bulk_import_chunks` | `id` | `UNIQUE (tenant_id, batch_id, chunk_index)` | none | yes |
 | `ledger_entries` | `id` | append-only trigger (UPDATE/DELETE/TRUNCATE rejected); `(tenant_id, account_id, occurred_on_utc)`; `(payout_item_id)` | none | yes |
@@ -377,6 +377,7 @@ Controllers live in `PayRail.Api/Controllers/`:
 
 * `PayoutBatchesController`
 * `AccountsController`
+* `OpsController`
 * `ProviderWebhooksController`
 
 Each takes its handlers by constructor injection. Each action does three things: map the request DTO, call the handler, map the response.
@@ -385,10 +386,16 @@ Each takes its handlers by constructor injection. Each action does three things:
 | :--- | :--- | :--- | :--- | :--- |
 | `POST /payout-batches` (JSON rows, ≤ 10,000) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
 | `POST /payout-batches/upload` (multipart CSV, ≤ 200 MB) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
-| `GET /payout-batches/{id}` | API key | – | `GetPayoutBatchHandler` | batch + item counts by status |
+| `GET /payout-batches?sourceAccountId=&status=&pageToken=&take=` | API key | – | `ListPayoutBatchesHandler` | newest first, opaque page token (≤ 100 per page), item counts + ingestion progress |
+| `GET /payout-batches/template` | API key | – | – | CSV: canonical header + one example row |
+| `GET /payout-batches/{id}` | API key | – | `GetPayoutBatchHandler` | batch, item counts and amounts by status, chunks and rows imported |
 | `GET /payout-batches/{id}/items?status=&afterLine=&take=` | API key | – | `ListPayoutItemsHandler` | keyset page, masked recipients |
+| `GET /payout-batches/{id}/items/export?status=` | API key | – | `ExportPayoutItemsHandler` | streamed CSV, masked recipients, formula-safe cells |
 | `GET /payout-batches/{id}/status-history` | API key | – | `GetPayoutBatchStatusHistoryHandler` | status timeline, oldest first |
+| `GET /payout-batches/{id}/ledger-summary` | API key | – | `GetPayoutBatchLedgerSummaryHandler` | holds / settlements / compensations; `reserved == inFlight` check |
+| `GET /accounts` | API key | – | `ListFundingAccountsHandler` | the tenant's accounts and balances |
 | `GET /accounts/{id}` | API key | – | `GetFundingAccountHandler` | balances |
+| `GET /ops/summary?from=&to=` | API key | – | `GetOpsSummaryHandler` | per currency: paid out and released (ledger), failed (items) in the period; processing and balances now |
 | `POST /webhooks/providers/{providerCode}` | HMAC signature | inbox (provider event id) | `ProviderWebhookHandler` | `200 {outcome}` |
 | `GET /health/live`, `GET /health/ready` | – | – | health checks (PostgreSQL) | `200` |
 | `GET /openapi/v1.json`, `GET /swagger` | – | – | OpenAPI document + Swagger UI | Development, or `OpenApi:Enabled=true` |
@@ -408,6 +415,17 @@ cannot express:
   * optional `X-Correlation-Id` everywhere.
 
   Header names come from the same options the middleware reads.
+
+**Response codes come from API conventions, not per-action attributes.** Every controller carries
+`[ApiConventionType(typeof(PayRailApiConventions))]` (`PayRail.Api/OpenApi/`). An action picks up the convention
+whose name is a prefix of its own (`GetLedgerSummary` → `Get`), and then the one whose parameters fit: an `…Id`
+parameter adds `404`, a `request` parameter adds `400`. Every tenant action documents `401`. Errors are documented as
+`application/problem+json`; the success body type comes from the action's return type (named explicitly for the `202`
+on batch creation, which ASP.NET Core does not infer). Name a new action after the convention it should follow
+(`Get…`, `List…`, `Create…`, `Upload…`, `Export…`, `Template…`, `Handle…`), or add a convention. Any
+`[ProducesResponseType]` or `[Produces]` on an action or controller switches the conventions off for it. Only the
+documentation comes from here; the codes themselves come from the exception handler and middleware.
+`OpenApiTests.Every_operation_documents_its_status_codes_and_success_body` pins the codes for every operation.
 
 The docs are not exposed outside Development unless `OpenApi:Enabled` is set (covered by `OpenApiTests`).
 

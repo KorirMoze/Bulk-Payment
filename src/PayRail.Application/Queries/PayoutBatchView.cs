@@ -15,4 +15,7 @@ public sealed record PayoutBatchView(
     int? FailedCount,
     DateTime CreatedOnUtc,
     DateTime? CompletedOnUtc,
-    IReadOnlyDictionary<PayoutStatus, int> ItemCounts);
+    IReadOnlyDictionary<PayoutStatus, int> ItemCounts,
+    IReadOnlyDictionary<PayoutStatus, decimal> AmountsByStatus,
+    int ChunksImported,
+    int RowsImported);

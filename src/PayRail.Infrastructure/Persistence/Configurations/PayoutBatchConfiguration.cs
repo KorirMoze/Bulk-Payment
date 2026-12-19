@@ -26,6 +26,9 @@ internal sealed class PayoutBatchConfiguration : IEntityTypeConfiguration<Payout
         builder.HasIndex(x => new { x.TenantId, x.SourceAccountId, x.CreatedOnUtc });
         builder.HasIndex(x => new { x.Status, x.CreatedOnUtc });
 
+        // Batch list, newest first across all accounts, keyset-paged on (created_on_utc, id).
+        builder.HasIndex(x => new { x.TenantId, x.CreatedOnUtc, x.Id });
+
         builder.HasOne<FundingAccount>()
             .WithMany()
             .HasForeignKey(x => x.SourceAccountId)

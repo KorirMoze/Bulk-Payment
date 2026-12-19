@@ -16,7 +16,45 @@ public sealed record PayoutBatchResponse(
     int? FailedCount,
     DateTime CreatedOnUtc,
     DateTime? CompletedOnUtc,
-    IReadOnlyDictionary<string, int> ItemCounts);
+    IReadOnlyDictionary<string, int> ItemCounts,
+    IReadOnlyDictionary<string, decimal> AmountsByStatus,
+    int ChunksImported,
+    int RowsImported);
+
+/// <summary>One row of the batch list, newest first. Ingestion progress is <see cref="ChunksImported"/> / <see cref="RowsImported"/>.</summary>
+public sealed record PayoutBatchSummaryResponse(
+    Guid Id,
+    Guid SourceAccountId,
+    string FileName,
+    string Currency,
+    string Status,
+    int? ExpectedItemCount,
+    decimal? TotalAmount,
+    DateTime CreatedOnUtc,
+    DateTime? CompletedOnUtc,
+    IReadOnlyDictionary<string, int> ItemCounts,
+    int ChunksImported,
+    int RowsImported);
+
+/// <summary>One page of batches; pass <see cref="NextPageToken"/> as <c>pageToken</c> for the next page (null = last page).</summary>
+public sealed record PayoutBatchPageResponse(IReadOnlyList<PayoutBatchSummaryResponse> Items, string? NextPageToken);
+
+/// <summary>
+/// Ledger totals for the batch's items. <see cref="ReservedAmount"/> = holds − settlements − compensations; it must equal
+/// <see cref="InFlightAmount"/> (Pending + Processing items), and <see cref="Balanced"/> says whether it does.
+/// </summary>
+public sealed record PayoutBatchLedgerSummaryResponse(
+    Guid BatchId,
+    string Currency,
+    int HoldCount,
+    decimal HoldAmount,
+    int SettlementCount,
+    decimal SettlementAmount,
+    int CompensationCount,
+    decimal CompensationAmount,
+    decimal ReservedAmount,
+    decimal InFlightAmount,
+    bool Balanced);
 
 /// <summary>One status change in a batch's timeline. <see cref="FromStatus"/> is null for the creation row.</summary>
 public sealed record PayoutBatchStatusChangeResponse(string? FromStatus, string ToStatus, string? Reason, DateTime OccurredOnUtc);

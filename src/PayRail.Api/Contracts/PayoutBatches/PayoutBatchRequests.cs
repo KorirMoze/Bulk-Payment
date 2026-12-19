@@ -26,3 +26,9 @@ public sealed record UploadPayoutBatchRequest(
 
 /// <summary>Query string of <c>GET /api/v1/payout-batches/{batchId}/items</c> (keyset paging by line number).</summary>
 public sealed record ListPayoutItemsRequest(string? Status, int? AfterLine, int? Take);
+
+/// <summary>Query string of <c>GET /api/v1/payout-batches</c> (newest first; continue with <c>pageToken</c>).</summary>
+public sealed record ListPayoutBatchesRequest(Guid? SourceAccountId, string? Status, string? PageToken, int? Take);
+
+/// <summary>Query string of <c>GET /api/v1/payout-batches/{batchId}/items/export</c>.</summary>
+public sealed record ExportPayoutItemsRequest(string? Status);
