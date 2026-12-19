@@ -101,6 +101,7 @@ PayRail.BulkPayoutEngine/
   - Any transition from a terminal state throws `DomainException`.
 - **Finalization** is done by a `BatchFinalizer` background job. It counts item statuses and calls `Finalize`. Item consumers never touch the batch row.
 - `ChunkSize` is stored when the batch is created and never changes, so chunk IDs stay stable when a crashed run is repeated.
+- **Status history:** creating the batch and every transition append one `payout_batch_status_changes` row (`from_status`, `to_status`, short `reason`) through `IPayoutBatchStatusChangeFactory`, in the same transaction as the change. Call it right after the `PayoutBatchStateService` method. The table is append-only, like `ledger_entries`, and is read through `GET /api/v1/payout-batches/{id}/status-history`.
 
 ### 3.4 `PayoutItem` (Aggregate Root)
 - **Fields:** `Guid Id`, `Guid BatchId`, `int LineNumber` (1-based data-row index, header excluded), `string RecipientIdentifier` (MSISDN or account number), `decimal Amount` + `string Currency` (two plain columns; read-only `Money Money` helper, not mapped), `string? ExternalReference`, `string? ProviderReference`, `string? FailureCode`, `string? FailureReason`, `PayoutStatus Status`, `uint Version` (`xmin`).
@@ -201,6 +202,7 @@ Mappings live in `PayRail.Infrastructure/Persistence/Configurations/` as `IEntit
 | `outbox_messages` | `id` (= `EventId`, `ValueGeneratedNever`) | Columns: `type`, `payload` (`jsonb`), `occurred_on_utc`, `processed_on_utc`, `retry_count`, `last_error` (truncated to 2,000 chars). Partial index `(occurred_on_utc) WHERE processed_on_utc IS NULL` | `FOR UPDATE SKIP LOCKED` |
 | `inbox_messages` | Composite `(message_id, consumer_name)` | Single processing per consumer | None |
 | `ledger_entries` | `id` (`ValueGeneratedNever`) | Append-only (trigger/privileges, §3.5); index `(account_id, occurred_on_utc)` | None |
+| `payout_batch_status_changes` | `id` (`ValueGeneratedNever`, UUIDv7) | Append-only (trigger, §3.3); index `(tenant_id, batch_id, occurred_on_utc)`; FK `batch_id` → `payout_batches` | None (written with its transition, which `xmin` guards) |
 
 ### Outbox dispatcher
 `OutboxDispatcherWorker` (`BackgroundService`) claims rows in a transaction, with a configurable batch size (default 50):
@@ -290,6 +292,7 @@ dotnet test --configuration Release --no-build
 | Insufficient funds partway through a file (earlier chunks already reserved) | Stop ingestion, mark the remaining rows `Failed` (`INSUFFICIENT_FUNDS`), and keep the existing reservations so they dispatch normally. |
 | Fees/charges per payout | None in v1. |
 | Maximum time in `Processing` before manual review | 24 hours. |
+| Reservation granularity when funds run short | Stop at the first shortfall (the row above). **Alternative to weigh:** reserve per item, as Mojaloop's position handler does: fail only the rows that don't fit and keep reserving later, smaller rows. More gets paid, but the outcome is harder for the uploader to predict, and it depends on row order. Changes only `BatchIngestionService.Decide` and its `RunState` flag. |
 
 ---
 

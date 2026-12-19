@@ -16,7 +16,7 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215081754_InitialCreate";
+    public override string LastMigrationId => "20261219025550_AddPayoutBatchStatusChanges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,55 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch_id");
+
+                b.Property<int>("ChunkIndex")
+                    .HasColumnType("integer")
+                    .HasColumnName("chunk_index");
+
+                b.Property<int>("ItemCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("item_count");
+
+                b.Property<DateTime>("ProcessedOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_on_utc");
+
+                b.Property<decimal>("ReservedAmount")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("reserved_amount");
+
+                b.Property<int>("ReservedItemCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("reserved_item_count");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_bulk_import_chunks");
+
+                b.HasIndex("BatchId")
+                    .HasDatabaseName("ix_bulk_import_chunks_batch_id");
+
+                b.HasIndex("TenantId", "BatchId", "ChunkIndex")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bulk_import_chunks_tenant_id_batch_id_chunk_index");
+
+                b.ToTable("bulk_import_chunks");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
+            });
 
         modelBuilder.Entity("PayRail.Domain.Entities.FundingAccount", b =>
             {
@@ -70,6 +119,78 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
+            });
+
+        modelBuilder.Entity("PayRail.Domain.Entities.LedgerEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.Property<decimal>("Amount")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<decimal>("AvailableBalanceAfter")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("available_balance_after");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character(3)")
+                    .HasColumnName("currency")
+                    .IsFixedLength();
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("description");
+
+                b.Property<string>("EntryType")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("entry_type");
+
+                b.Property<DateTime>("OccurredOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_on_utc");
+
+                b.Property<Guid>("PayoutItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payout_item_id");
+
+                b.Property<decimal>("ReservedBalanceAfter")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("reserved_balance_after");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_ledger_entries");
+
+                b.HasIndex("AccountId")
+                    .HasDatabaseName("ix_ledger_entries_account_id");
+
+                b.HasIndex("PayoutItemId")
+                    .HasDatabaseName("ix_ledger_entries_payout_item_id");
+
+                b.HasIndex("TenantId", "AccountId", "OccurredOnUtc")
+                    .HasDatabaseName("ix_ledger_entries_tenant_id_account_id_occurred_on_utc");
+
+                b.ToTable("ledger_entries");
+
+                b
+                    .HasAnnotation("PayRail:AppendOnly", true)
+                    .HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatch", b =>
@@ -166,7 +287,7 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatchStatusChange", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -176,111 +297,44 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("batch_id");
 
-                b.Property<int>("ChunkIndex")
-                    .HasColumnType("integer")
-                    .HasColumnName("chunk_index");
-
-                b.Property<int>("ItemCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("item_count");
-
-                b.Property<DateTime>("ProcessedOnUtc")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("processed_on_utc");
-
-                b.Property<decimal>("ReservedAmount")
-                    .HasColumnType("numeric(19,4)")
-                    .HasColumnName("reserved_amount");
-
-                b.Property<int>("ReservedItemCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("reserved_item_count");
-
-                b.Property<Guid>("TenantId")
+                b.Property<Guid>("CorrelationId")
                     .HasColumnType("uuid")
-                    .HasColumnName("tenant_id");
+                    .HasColumnName("correlation_id");
 
-                b.HasKey("Id")
-                    .HasName("pk_bulk_import_chunks");
-
-                b.HasIndex("BatchId")
-                    .HasDatabaseName("ix_bulk_import_chunks_batch_id");
-
-                b.HasIndex("TenantId", "BatchId", "ChunkIndex")
-                    .IsUnique()
-                    .HasDatabaseName("ix_bulk_import_chunks_tenant_id_batch_id_chunk_index");
-
-                b.ToTable("bulk_import_chunks");
-
-                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
-            });
-
-        modelBuilder.Entity("PayRail.Domain.Entities.LedgerEntry", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("AccountId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("account_id");
-
-                b.Property<decimal>("Amount")
-                    .HasColumnType("numeric(19,4)")
-                    .HasColumnName("amount");
-
-                b.Property<decimal>("AvailableBalanceAfter")
-                    .HasColumnType("numeric(19,4)")
-                    .HasColumnName("available_balance_after");
-
-                b.Property<string>("Currency")
-                    .IsRequired()
-                    .HasMaxLength(3)
-                    .HasColumnType("character(3)")
-                    .HasColumnName("currency")
-                    .IsFixedLength();
-
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("description");
-
-                b.Property<string>("EntryType")
-                    .IsRequired()
+                b.Property<string>("FromStatus")
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
-                    .HasColumnName("entry_type");
+                    .HasColumnName("from_status");
 
                 b.Property<DateTime>("OccurredOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("occurred_on_utc");
 
-                b.Property<Guid>("PayoutItemId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("payout_item_id");
-
-                b.Property<decimal>("ReservedBalanceAfter")
-                    .HasColumnType("numeric(19,4)")
-                    .HasColumnName("reserved_balance_after");
+                b.Property<string>("Reason")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("reason");
 
                 b.Property<Guid>("TenantId")
                     .HasColumnType("uuid")
                     .HasColumnName("tenant_id");
 
+                b.Property<string>("ToStatus")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("to_status");
+
                 b.HasKey("Id")
-                    .HasName("pk_ledger_entries");
+                    .HasName("pk_payout_batch_status_changes");
 
-                b.HasIndex("AccountId")
-                    .HasDatabaseName("ix_ledger_entries_account_id");
+                b.HasIndex("BatchId")
+                    .HasDatabaseName("ix_payout_batch_status_changes_batch_id");
 
-                b.HasIndex("PayoutItemId")
-                    .HasDatabaseName("ix_ledger_entries_payout_item_id");
+                b.HasIndex("TenantId", "BatchId", "OccurredOnUtc")
+                    .HasDatabaseName("ix_payout_batch_status_changes_tenant_id_batch_id_occurred_on_");
 
-                b.HasIndex("TenantId", "AccountId", "OccurredOnUtc")
-                    .HasDatabaseName("ix_ledger_entries_tenant_id_account_id_occurred_on_utc");
-
-                b.ToTable("ledger_entries");
+                b.ToTable("payout_batch_status_changes");
 
                 b
                     .HasAnnotation("PayRail:AppendOnly", true)
@@ -297,6 +351,10 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("account_id");
 
+                b.Property<decimal>("Amount")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
                 b.Property<Guid>("BatchId")
                     .HasColumnType("uuid")
                     .HasColumnName("batch_id");
@@ -304,6 +362,13 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_on_utc");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character(3)")
+                    .HasColumnName("currency")
+                    .IsFixedLength();
 
                 b.Property<string>("ExternalReference")
                     .HasMaxLength(128)
@@ -354,17 +419,6 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("xid")
                     .HasColumnName("xmin");
-
-                b.Property<decimal>("Amount")
-                    .HasColumnType("numeric(19,4)")
-                    .HasColumnName("amount");
-
-                b.Property<string>("Currency")
-                    .IsRequired()
-                    .HasMaxLength(3)
-                    .HasColumnType("character(3)")
-                    .HasColumnName("currency")
-                    .IsFixedLength();
 
                 b.HasKey("Id")
                     .HasName("pk_payout_items");
@@ -472,16 +526,6 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("outbox_messages");
             });
 
-        modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatch", b =>
-            {
-                b.HasOne("PayRail.Domain.Entities.FundingAccount", null)
-                    .WithMany()
-                    .HasForeignKey("SourceAccountId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_payout_batches_funding_accounts_source_account_id");
-            });
-
         modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
             {
                 b.HasOne("PayRail.Domain.Entities.PayoutBatch", null)
@@ -500,6 +544,26 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_ledger_entries_funding_accounts_account_id");
+            });
+
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatch", b =>
+            {
+                b.HasOne("PayRail.Domain.Entities.FundingAccount", null)
+                    .WithMany()
+                    .HasForeignKey("SourceAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_payout_batches_funding_accounts_source_account_id");
+            });
+
+        modelBuilder.Entity("PayRail.Domain.Entities.PayoutBatchStatusChange", b =>
+            {
+                b.HasOne("PayRail.Domain.Entities.PayoutBatch", null)
+                    .WithMany()
+                    .HasForeignKey("BatchId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_payout_batch_status_changes_payout_batches_batch_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Entities.PayoutItem", b =>

@@ -35,6 +35,8 @@ public sealed class BatchIngestionService(
     IPayoutItemFactory itemFactory,
     IBulkImportChunkRepository chunks,
     IBulkImportChunkFactory chunkFactory,
+    IPayoutBatchStatusChangeRepository statusChanges,
+    IPayoutBatchStatusChangeFactory statusChangeFactory,
     ILedgerEntryRepository ledger,
     ILedgerEntryFactory ledgerFactory,
     IOutbox outbox,
@@ -70,6 +72,7 @@ public sealed class BatchIngestionService(
                 if (fresh.Status == BatchStatus.Uploaded)
                 {
                     PayoutBatchStateService.StartIngestion(fresh);
+                    statusChanges.Add(statusChangeFactory.Record(fresh, BatchStatus.Uploaded, reason: null, timeProvider.GetUtcNow().UtcDateTime));
                     await unitOfWork.SaveChangesAsync(ct);
                 }
             }, cancellationToken);
@@ -229,6 +232,8 @@ public sealed class BatchIngestionService(
 
         // TODO(decision): insufficient funds partway through a file. Default (§10): stop reserving, fail every
         // remaining row with INSUFFICIENT_FUNDS, keep earlier reservations so they dispatch normally.
+        // TODO(decision): reservation granularity (§10). The per-item alternative would fail only this row and keep
+        // reserving later rows that still fit; that changes this branch and the RunState flag, nothing else.
         if (insufficient || !FundingAccountService.CanReserve(account, amount))
         {
             if (!insufficient)
@@ -254,6 +259,11 @@ public sealed class BatchIngestionService(
 
             var totals = await chunks.GetTotalsAsync(batchId, ct);
             PayoutBatchStateService.CompleteIngestion(batch, totals.ItemCount, new Money(totals.ReservedAmount, batch.Currency));
+            statusChanges.Add(statusChangeFactory.Record(
+                batch,
+                BatchStatus.Ingesting,
+                FormattableString.Invariant($"{totals.ItemCount} items, {totals.ReservedItemCount} reserved, total {batch.Total}"),
+                timeProvider.GetUtcNow().UtcDateTime));
             await unitOfWork.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Ingestion complete: {Items} items in {Chunks} chunks, {Reserved} reserved totalling {Total}",

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Common;
 using PayRail.Domain.Enums;
@@ -13,6 +14,8 @@ namespace PayRail.Application.Batches;
 public sealed class BatchFinalizer(
     IPayoutBatchRepository batches,
     IPayoutItemRepository items,
+    IPayoutBatchStatusChangeRepository statusChanges,
+    IPayoutBatchStatusChangeFactory statusChangeFactory,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
     ILogger<BatchFinalizer> logger)
@@ -34,7 +37,13 @@ public sealed class BatchFinalizer(
                 return false;
             }
 
-            PayoutBatchStateService.Finalize(batch, succeeded, failed, timeProvider.GetUtcNow().UtcDateTime);
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            PayoutBatchStateService.Finalize(batch, succeeded, failed, now);
+            statusChanges.Add(statusChangeFactory.Record(
+                batch,
+                BatchStatus.Processing,
+                FormattableString.Invariant($"{succeeded} succeeded, {failed} failed"),
+                now));
             await unitOfWork.SaveChangesAsync(ct);
             unitOfWork.ClearChanges();
             logger.LogInformation("Batch {BatchId} finalized as {Status}: {Succeeded} succeeded, {Failed} failed", batchId, batch.Status, succeeded, failed);

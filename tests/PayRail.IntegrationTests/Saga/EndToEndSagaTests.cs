@@ -97,6 +97,8 @@ public sealed class EndToEndSagaTests(PostgresFixture postgres, RabbitMqFixture 
         Assert.Equal(0m, await postgres.ScalarAsync<decimal>($"SELECT reserved_balance FROM funding_accounts WHERE id = '{accountId}'", db));
         Assert.Equal(10_000m - succeededTotal, await postgres.ScalarAsync<decimal>($"SELECT available_balance FROM funding_accounts WHERE id = '{accountId}'", db));
         Assert.Equal("PartiallyFailed", await postgres.ScalarAsync<string>($"SELECT status FROM payout_batches WHERE id = '{batchId}'", db));
+        // The batch was seeded straight into the table, so its timeline starts at ingestion.
+        Assert.Equal("Uploaded>Ingesting,Ingesting>Processing,Processing>PartiallyFailed", await postgres.StatusHistoryAsync(batchId, db));
         var chaos = host.Services.GetRequiredService<ChaosMockProvider>();
         Assert.Equal(39, chaos.Calls);
         Assert.Equal(await postgres.ScalarAsync<long>($"SELECT count(*) FROM payout_items WHERE batch_id = '{batchId}' AND status = 'Succeeded'", db), chaos.ExecutedPayouts);

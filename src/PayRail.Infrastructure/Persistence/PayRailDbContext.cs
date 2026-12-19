@@ -32,6 +32,8 @@ public sealed class PayRailDbContext : DbContext
 
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
 
+    public DbSet<PayoutBatchStatusChange> PayoutBatchStatusChanges => Set<PayoutBatchStatusChange>();
+
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
@@ -56,5 +58,6 @@ public sealed class PayRailDbContext : DbContext
         modelBuilder.Entity<PayoutItem>().HasQueryFilter(e => IsSystemScope || e.TenantId == CurrentTenantId);
         modelBuilder.Entity<BulkImportChunk>().HasQueryFilter(e => IsSystemScope || e.TenantId == CurrentTenantId);
         modelBuilder.Entity<LedgerEntry>().HasQueryFilter(e => IsSystemScope || e.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PayoutBatchStatusChange>().HasQueryFilter(e => IsSystemScope || e.TenantId == CurrentTenantId);
     }
 }

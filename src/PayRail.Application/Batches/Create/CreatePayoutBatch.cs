@@ -33,6 +33,8 @@ public sealed class CreatePayoutBatchHandler(
     IFundingAccountRepository accounts,
     IPayoutBatchRepository batches,
     IPayoutBatchFactory batchFactory,
+    IPayoutBatchStatusChangeRepository statusChanges,
+    IPayoutBatchStatusChangeFactory statusChangeFactory,
     IUnitOfWork unitOfWork,
     IFileStorage storage,
     TimeProvider timeProvider,
@@ -64,6 +66,7 @@ public sealed class CreatePayoutBatchHandler(
 
         // A unique file per attempt: a losing concurrent attempt can never overwrite the winner's file.
         var storageKey = $"{tenant.TenantId:N}/{batchId:N}/{Guid.NewGuid():N}.csv";
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var batch = batchFactory.Create(
             batchId,
             tenant.TenantId,
@@ -74,10 +77,11 @@ public sealed class CreatePayoutBatchHandler(
             command.Currency,
             command.ChunkSize ?? PayoutBatch.DefaultChunkSize,
             command.CorrelationId,
-            timeProvider.GetUtcNow().UtcDateTime);
+            now);
 
         await storage.SaveAsync(storageKey, command.Content, cancellationToken);
         batches.Add(batch);
+        statusChanges.Add(statusChangeFactory.Record(batch, fromStatus: null, reason: null, now));
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);

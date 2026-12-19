@@ -20,7 +20,8 @@ namespace PayRail.Api.Controllers;
 public sealed class PayoutBatchesController(
     ICommandHandler<CreatePayoutBatchCommand, CreatePayoutBatchResult> createHandler,
     IQueryHandler<GetPayoutBatchQuery, PayoutBatchView> getHandler,
-    IQueryHandler<ListPayoutItemsQuery, Page<PayoutItemView>> listItemsHandler) : ControllerBase
+    IQueryHandler<ListPayoutItemsQuery, Page<PayoutItemView>> listItemsHandler,
+    IQueryHandler<GetPayoutBatchStatusHistoryQuery, IReadOnlyList<PayoutBatchStatusChangeView>> statusHistoryHandler) : ControllerBase
 {
     public const int MaxJsonItems = 10_000;
     public const long MaxUploadBytes = 200L * 1024 * 1024;
@@ -75,6 +76,13 @@ public sealed class PayoutBatchesController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<PayoutBatchResponse> Get(Guid batchId, CancellationToken cancellationToken) =>
         (await getHandler.HandleAsync(new GetPayoutBatchQuery(batchId), cancellationToken)).ToResponse();
+
+    /// <summary>The batch's status timeline, oldest first (one row per transition, with a short reason).</summary>
+    [HttpGet("{batchId:guid}/status-history")]
+    [ProducesResponseType<IReadOnlyList<PayoutBatchStatusChangeResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IReadOnlyList<PayoutBatchStatusChangeResponse>> GetStatusHistory(Guid batchId, CancellationToken cancellationToken) =>
+        (await statusHistoryHandler.HandleAsync(new GetPayoutBatchStatusHistoryQuery(batchId), cancellationToken)).ToResponse();
 
     /// <summary>Keyset-paged items (recipients masked). Filter by status, continue with <c>afterLine</c>.</summary>
     [HttpGet("{batchId:guid}/items")]

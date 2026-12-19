@@ -24,6 +24,8 @@ public sealed class ChunkIngestionTests(PostgresFixture postgres)
         Assert.Equal(95, batch.ExpectedItemCount);
         Assert.Equal(860m, batch.TotalAmount);
         Assert.Equal(10L, await postgres.ScalarAsync<long>($"SELECT count(*) FROM bulk_import_chunks WHERE batch_id = '{batchId}'"));
+        Assert.Equal("Uploaded>Ingesting,Ingesting>Processing", await postgres.StatusHistoryAsync(batchId));
+        Assert.Equal("95 items, 86 reserved, total KES 860.00", await postgres.ScalarAsync<string>($"SELECT reason FROM payout_batch_status_changes WHERE batch_id = '{batchId}' AND to_status = 'Processing'"));
         await postgres.AssertReconcilesAsync(accountId);
     }
 
@@ -41,6 +43,7 @@ public sealed class ChunkIngestionTests(PostgresFixture postgres)
         var partial = await postgres.SnapshotAsync(crashed.TenantId, crashed.AccountId);
         Assert.InRange(partial.Items, 10, 85);
         Assert.Equal(BatchStatus.Ingesting, (await harness.GetBatchAsync(crashed.TenantId, crashed.BatchId)).Status);
+        Assert.Equal("Uploaded>Ingesting", await postgres.StatusHistoryAsync(crashed.BatchId));
 
         harness.Storage.CrashAfterBytes = null;
         Assert.Equal(IngestionOutcome.Completed, await harness.IngestAsync(crashed.TenantId, crashed.BatchId));
@@ -48,6 +51,7 @@ public sealed class ChunkIngestionTests(PostgresFixture postgres)
         Assert.Equal(
             await postgres.SnapshotAsync(clean.TenantId, clean.AccountId),
             await postgres.SnapshotAsync(crashed.TenantId, crashed.AccountId));
+        Assert.Equal("Uploaded>Ingesting,Ingesting>Processing", await postgres.StatusHistoryAsync(crashed.BatchId));
         await postgres.AssertReconcilesAsync(crashed.AccountId);
     }
 
@@ -80,6 +84,8 @@ public sealed class ChunkIngestionTests(PostgresFixture postgres)
         Assert.Equal(
             await postgres.SnapshotAsync(clean.TenantId, clean.AccountId),
             await postgres.SnapshotAsync(raced.TenantId, raced.AccountId));
+        // Three racing workers still leave exactly one row per transition.
+        Assert.Equal("Uploaded>Ingesting,Ingesting>Processing", await postgres.StatusHistoryAsync(raced.BatchId));
         await postgres.AssertReconcilesAsync(raced.AccountId);
     }
 

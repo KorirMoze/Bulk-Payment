@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.TryAddSingleton<IPayoutBatchFactory, PayoutBatchFactory>();
         services.TryAddSingleton<IPayoutItemFactory, PayoutItemFactory>();
         services.TryAddSingleton<ILedgerEntryFactory, LedgerEntryFactory>();
+        services.TryAddSingleton<IPayoutBatchStatusChangeFactory, PayoutBatchStatusChangeFactory>();
         services.TryAddSingleton<IBulkImportChunkFactory, BulkImportChunkFactory>();
         return services;
     }

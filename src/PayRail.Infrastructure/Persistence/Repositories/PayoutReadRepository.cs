@@ -56,6 +56,14 @@ internal sealed class PayoutReadRepository(PayRailDbContext db) : IPayoutReadRep
         return new Page<PayoutItemView>(items, hasMore ? items[^1].LineNumber : null);
     }
 
+    public async Task<IReadOnlyList<PayoutBatchStatusChangeView>> ListBatchStatusChangesAsync(Guid batchId, CancellationToken cancellationToken) =>
+        await db.PayoutBatchStatusChanges.AsNoTracking()
+            .Where(c => c.BatchId == batchId)
+            .OrderBy(c => c.OccurredOnUtc)
+            .ThenBy(c => c.Id)
+            .Select(c => new PayoutBatchStatusChangeView(c.FromStatus, c.ToStatus, c.Reason, c.OccurredOnUtc))
+            .ToListAsync(cancellationToken);
+
     public Task<FundingAccountView?> GetAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
         db.FundingAccounts.AsNoTracking()
             .Where(a => a.Id == accountId)

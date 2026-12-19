@@ -40,6 +40,9 @@ internal static class PayoutBatchMappings
         view.CompletedOnUtc,
         view.ItemCounts.ToDictionary(c => c.Key.ToString(), c => c.Value, StringComparer.Ordinal));
 
+    public static IReadOnlyList<PayoutBatchStatusChangeResponse> ToResponse(this IReadOnlyList<PayoutBatchStatusChangeView> changes) =>
+        changes.Select(c => new PayoutBatchStatusChangeResponse(c.FromStatus?.ToString(), c.ToStatus.ToString(), c.Reason, c.OccurredOnUtc)).ToList();
+
     public static PayoutItemResponse ToResponse(this PayoutItemView view) => new(
         view.Id,
         view.LineNumber,

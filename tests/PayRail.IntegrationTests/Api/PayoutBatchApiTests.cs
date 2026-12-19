@@ -76,12 +76,35 @@ public sealed class PayoutBatchApiTests(PostgresFixture postgres, RedisFixture r
         await WaitForStatusAsync(client, batchId, "Processing");
         Assert.Equal(500m, await postgres.ScalarAsync<decimal>($"SELECT reserved_balance FROM funding_accounts WHERE id = '{accountId}'", factory.Db));
         Assert.Equal(5L, await postgres.ScalarAsync<long>($"SELECT count(*) FROM ledger_entries WHERE account_id = '{accountId}' AND entry_type = 'ReservationHold'", factory.Db));
+        // Ten racing creates leave one creation row: the losers' rows rolled back with their batch insert.
+        Assert.StartsWith("->Uploaded,Uploaded>Ingesting,Ingesting>Processing", await postgres.StatusHistoryAsync(batchId, factory.Db));
 
         // A later retry replays the original 202 verbatim.
         var replay = await client.SendAsync(Post(body, key), Ct);
         Assert.Equal(HttpStatusCode.Accepted, replay.StatusCode);
         Assert.Equal(bodies[0], await replay.Content.ReadAsStringAsync(Ct));
         Assert.True(replay.Headers.Contains("Idempotent-Replayed"));
+    }
+
+    [Fact]
+    public async Task Status_history_returns_the_batch_timeline_oldest_first()
+    {
+        await using var factory = await PayRailApiFactory.CreateAsync(postgres, redis, rabbit);
+        var accountId = await factory.SeedAccountAsync(PayRailApiFactory.TenantA, 1_000m);
+        var client = factory.ClientFor(PayRailApiFactory.TenantAKey);
+        var created = await (await client.SendAsync(Post(BatchBody(accountId), Guid.NewGuid().ToString()), Ct)).Content.ReadFromJsonAsync<PayoutBatchAcceptedResponse>(Json, Ct);
+        await WaitForStatusAsync(client, created!.BatchId, "Processing");
+
+        var history = await client.GetFromJsonAsync<List<PayoutBatchStatusChangeResponse>>($"/api/v1/payout-batches/{created.BatchId}/status-history", Json, Ct);
+
+        // Payouts may already be finalizing, so check the first three rows only.
+        Assert.NotNull(history);
+        Assert.True(history.Count >= 3);
+        Assert.Equal((null, "Uploaded"), (history[0].FromStatus, history[0].ToStatus));
+        Assert.Equal(("Uploaded", "Ingesting"), (history[1].FromStatus, history[1].ToStatus));
+        Assert.Equal(("Ingesting", "Processing"), (history[2].FromStatus, history[2].ToStatus));
+        Assert.Equal("5 items, 5 reserved, total KES 500.00", history[2].Reason);
+        Assert.True(history.Zip(history.Skip(1)).All(p => p.First.OccurredOnUtc <= p.Second.OccurredOnUtc));
     }
 
     [Fact]
@@ -153,6 +176,7 @@ public sealed class PayoutBatchApiTests(PostgresFixture postgres, RedisFixture r
         Assert.Equal(HttpStatusCode.OK, (await clientA.GetAsync($"/api/v1/payout-batches/{created!.BatchId}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/payout-batches/{created.BatchId}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/payout-batches/{created.BatchId}/items", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/payout-batches/{created.BatchId}/status-history", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.GetAsync($"/api/v1/accounts/{accountA}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await clientB.SendAsync(Post(BatchBody(accountA), Guid.NewGuid().ToString()), Ct)).StatusCode);
     }

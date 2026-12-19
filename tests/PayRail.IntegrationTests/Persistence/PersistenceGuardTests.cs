@@ -93,6 +93,34 @@ public sealed class PersistenceGuardTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Batch_status_changes_reject_update_and_delete_and_are_hidden_from_other_tenants()
+    {
+        var (services, tenantId, accountId) = await SeedAccountAsync();
+        await using var _ = services;
+        var batchId = Guid.NewGuid();
+        await using (var scope = services.CreateTenantScope(tenantId))
+        {
+            var batch = new PayoutBatchFactory().Create(batchId, tenantId, accountId, "KES", "p.csv", "k.csv", "KES", 10, Guid.NewGuid(), DateTime.UtcNow);
+            scope.ServiceProvider.GetRequiredService<IPayoutBatchRepository>().Add(batch);
+            scope.ServiceProvider.GetRequiredService<IPayoutBatchStatusChangeRepository>()
+                .Add(new PayoutBatchStatusChangeFactory().Record(batch, fromStatus: null, reason: null, DateTime.UtcNow));
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+        }
+
+        await using (var other = services.CreateTenantScope(Guid.NewGuid()))
+        {
+            var db = other.ServiceProvider.GetRequiredService<PayRailDbContext>();
+            Assert.False(await db.PayoutBatchStatusChanges.IgnoreQueryFilters().AnyAsync(c => c.BatchId == batchId, Ct));
+        }
+
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            postgres.ScalarAsync<object>($"UPDATE payout_batch_status_changes SET reason = 'x' WHERE batch_id = '{batchId}'"));
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            postgres.ScalarAsync<object>($"DELETE FROM payout_batch_status_changes WHERE batch_id = '{batchId}'"));
+        Assert.Equal(1L, await postgres.ScalarAsync<long>($"SELECT count(*) FROM payout_batch_status_changes WHERE batch_id = '{batchId}'"));
+    }
+
+    [Fact]
     public async Task Check_constraint_rejects_negative_balances()
     {
         var (services, _, accountId) = await SeedAccountAsync();

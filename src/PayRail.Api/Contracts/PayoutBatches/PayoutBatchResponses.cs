@@ -18,6 +18,9 @@ public sealed record PayoutBatchResponse(
     DateTime? CompletedOnUtc,
     IReadOnlyDictionary<string, int> ItemCounts);
 
+/// <summary>One status change in a batch's timeline. <see cref="FromStatus"/> is null for the creation row.</summary>
+public sealed record PayoutBatchStatusChangeResponse(string? FromStatus, string ToStatus, string? Reason, DateTime OccurredOnUtc);
+
 /// <summary>A payout row. <see cref="RecipientIdentifier"/> is always masked (§7.4).</summary>
 public sealed record PayoutItemResponse(
     Guid Id,

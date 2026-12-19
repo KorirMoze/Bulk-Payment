@@ -9,5 +9,8 @@ public interface IPayoutReadRepository
 
     Task<Page<PayoutItemView>> ListItemsAsync(Guid batchId, PayoutStatus? status, int afterLine, int take, CancellationToken cancellationToken);
 
+    /// <summary>The batch's status changes, oldest first.</summary>
+    Task<IReadOnlyList<PayoutBatchStatusChangeView>> ListBatchStatusChangesAsync(Guid batchId, CancellationToken cancellationToken);
+
     Task<FundingAccountView?> GetAccountAsync(Guid accountId, CancellationToken cancellationToken);
 }

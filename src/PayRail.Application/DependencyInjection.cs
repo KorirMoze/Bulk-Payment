@@ -29,6 +29,7 @@ public static class DependencyInjection
 
         services.TryAddScoped<IQueryHandler<GetPayoutBatchQuery, PayoutBatchView>, GetPayoutBatchHandler>();
         services.TryAddScoped<IQueryHandler<ListPayoutItemsQuery, Page<PayoutItemView>>, ListPayoutItemsHandler>();
+        services.TryAddScoped<IQueryHandler<GetPayoutBatchStatusHistoryQuery, IReadOnlyList<PayoutBatchStatusChangeView>>, GetPayoutBatchStatusHistoryHandler>();
         services.TryAddScoped<IQueryHandler<GetFundingAccountQuery, FundingAccountView>, GetFundingAccountHandler>();
         return services;
     }

@@ -150,6 +150,7 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
 | `payout_items` | `id` | `UNIQUE (tenant_id, batch_id, line_number)`; `UNIQUE (tenant_id, batch_id, external_reference) WHERE external_reference IS NOT NULL`; `(batch_id, status)`; `(status, updated_on_utc)` | `xmin` | yes |
 | `bulk_import_chunks` | `id` | `UNIQUE (tenant_id, batch_id, chunk_index)` | none | yes |
 | `ledger_entries` | `id` | append-only trigger (UPDATE/DELETE/TRUNCATE rejected); `(tenant_id, account_id, occurred_on_utc)`; `(payout_item_id)` | none | yes |
+| `payout_batch_status_changes` | `id` (UUIDv7) | append-only trigger; `(tenant_id, batch_id, occurred_on_utc)`; FK `batch_id` | none (committed with its transition) | yes |
 | `outbox_messages` | `id` (= `EventId`) | partial `(occurred_on_utc) WHERE processed_on_utc IS NULL`; `tenant_id` column | `FOR UPDATE SKIP LOCKED` | no (system) |
 | `inbox_messages` | `(message_id, consumer_name)` | `tenant_id` column | none | no (system) |
 
@@ -165,8 +166,8 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
 4. **The app must connect as a non-superuser role** (`payrail_app`, `NOSUPERUSER NOBYPASSRLS`). Superusers bypass
    RLS. Grants are not part of the migrations: `deploy/postgres/init/01-app-role.sql` creates the role and sets
    `ALTER DEFAULT PRIVILEGES … GRANT SELECT, INSERT, UPDATE ON TABLES TO payrail_app`, so every table the owner
-   creates is reachable without `DELETE`/`TRUNCATE`. `ledger_entries` is kept append-only by its trigger, which
-   applies to every role, including the owner.
+   creates is reachable without `DELETE`/`TRUNCATE`. `ledger_entries` and `payout_batch_status_changes` are kept
+   append-only by their triggers, which apply to every role, including the owner.
 5. Unique indexes lead with `tenant_id`, except those keyed by globally unique ids (primary keys, inbox).
 
 ### Schema guards declared in the EF Core model
@@ -295,6 +296,12 @@ response and a webhook) collides on the outbox primary key and becomes a no-op.
   until it is dead-lettered for manual review, and funds are not moved.
 * `BatchFinalizerWorker` counts item statuses per `Processing` batch and calls `Finalize` once every item is
   terminal. Consumers never touch the batch row.
+* **Batch status history.** Creating a batch and each transition (`Uploaded → Ingesting → Processing → terminal`)
+  append one `payout_batch_status_changes` row, with a short reason such as `"95 items, 86 reserved, total KES
+  860.00"` or `"38 succeeded, 2 failed"`. The row is saved in the same transaction as the status change, so a
+  transition that loses an `xmin` race rolls its row back too. Crash reruns and racing workers leave exactly one row
+  per transition. The idea comes from Mojaloop's `bulkTransferStateChange`. Here it is written explicitly next to
+  each `PayoutBatchStateService` call rather than by an interceptor, so the write is visible in the handler.
 
 ### Outbox dispatcher
 
@@ -380,6 +387,7 @@ Each takes its handlers by constructor injection. Each action does three things:
 | `POST /payout-batches/upload` (multipart CSV, ≤ 200 MB) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
 | `GET /payout-batches/{id}` | API key | – | `GetPayoutBatchHandler` | batch + item counts by status |
 | `GET /payout-batches/{id}/items?status=&afterLine=&take=` | API key | – | `ListPayoutItemsHandler` | keyset page, masked recipients |
+| `GET /payout-batches/{id}/status-history` | API key | – | `GetPayoutBatchStatusHistoryHandler` | status timeline, oldest first |
 | `GET /accounts/{id}` | API key | – | `GetFundingAccountHandler` | balances |
 | `POST /webhooks/providers/{providerCode}` | HMAC signature | inbox (provider event id) | `ProviderWebhookHandler` | `200 {outcome}` |
 | `GET /health/live`, `GET /health/ready` | – | – | health checks (PostgreSQL) | `200` |
