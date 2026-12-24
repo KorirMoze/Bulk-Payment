@@ -8,11 +8,12 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
 
-  // Server-only settings. The browser never sees them: every API call goes through server/api/payrail, which adds
-  // the tenant API key. Override with NUXT_PAYRAIL_API_BASE / NUXT_PAYRAIL_API_KEY (see .env.example).
+  // Server-only settings. The browser never sees them: people sign in through server/api/auth, and every API call goes
+  // through server/api/payrail with their access token from the encrypted session cookie.
+  // Override with NUXT_PAYRAIL_API_BASE / NUXT_SESSION_PASSWORD (see .env.example).
   runtimeConfig: {
     payrailApiBase: 'http://localhost:5080',
-    payrailApiKey: '',
+    sessionPassword: '',
   },
 
   app: {

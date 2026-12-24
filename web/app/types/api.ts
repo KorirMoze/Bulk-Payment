@@ -123,3 +123,22 @@ export interface ProblemDetails {
 }
 
 export const terminalBatchStatuses: BatchStatus[] = ['Completed', 'PartiallyFailed', 'Failed']
+
+export type UserRole = 'Uploader' | 'Approver' | 'Compliance' | 'Viewer' | 'Admin'
+export type Permission = 'ViewPayouts' | 'CreateBatches' | 'ApproveBatches' | 'ReviewScreening' | 'ManageUsers' | 'ManageApiKeys'
+
+/** GET /api/v1/me: who is signed in and what their roles allow. The API still checks every call. */
+export interface CurrentUser {
+  tenantId: string
+  userId: string | null
+  name: string
+  email: string | null
+  roles: UserRole[]
+  permissions: Permission[]
+}
+
+export interface SignInResponse {
+  accessToken: string
+  tokenType: string
+  expiresOnUtc: string
+}

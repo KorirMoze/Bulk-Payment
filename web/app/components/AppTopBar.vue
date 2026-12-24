@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const route = useRoute()
+const { user, can, signOut } = useAuth()
 </script>
 
 <template>
@@ -20,9 +21,28 @@ const route = useRoute()
           </NuxtLink>
         </nav>
       </div>
-      <NuxtLink to="/batches/new" class="rounded-sm bg-primary px-4 py-2.5 text-label-lg font-semibold text-on-primary transition-colors duration-100 hover:bg-primary-container">
-        Upload CSV
-      </NuxtLink>
+      <div class="flex items-center gap-gutter-md">
+        <NuxtLink
+          v-if="can('CreateBatches')"
+          to="/batches/new"
+          class="rounded-sm bg-primary px-4 py-2.5 text-label-lg font-semibold text-on-primary transition-colors duration-100 hover:bg-primary-container"
+        >
+          Upload CSV
+        </NuxtLink>
+        <div v-if="user" class="flex items-center gap-gutter-sm border-l border-outline-variant pl-gutter-md">
+          <div class="flex flex-col text-right">
+            <span class="text-label-lg font-semibold text-primary">{{ user.name }}</span>
+            <span class="text-label-sm text-on-surface-variant">{{ user.roles.join(' · ') }}</span>
+          </div>
+          <button
+            type="button"
+            class="rounded-sm px-3 py-2 text-label-lg font-semibold text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
+            @click="signOut"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 </template>
