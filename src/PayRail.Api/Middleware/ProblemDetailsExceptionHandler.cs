@@ -8,7 +8,8 @@ using PayRail.Domain.Exceptions;
 namespace PayRail.Api.Middleware;
 
 /// <summary>
-/// RFC 9457 mapping (§7.1): 400 validation, 404 missing aggregate, 409 concurrency conflict, 422 domain rule.
+/// RFC 9457 mapping (§7.1): 400 validation, 401 bad credentials, 403 role does not allow it, 404 missing aggregate,
+/// 409 conflict, 422 domain rule.
 /// Unexpected exceptions become 500 without internals leaking to the client.
 /// </summary>
 internal sealed class ProblemDetailsExceptionHandler(IProblemDetailsService problems, ILogger<ProblemDetailsExceptionHandler> logger) : IExceptionHandler
@@ -24,6 +25,9 @@ internal sealed class ProblemDetailsExceptionHandler(IProblemDetailsService prob
             },
             InvalidPayoutFileException file => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "Invalid payout file", Detail = file.Message },
             BadHttpRequestException bad => new ProblemDetails { Status = bad.StatusCode, Title = "Bad request", Detail = bad.Message },
+            AuthenticationFailedException auth => new ProblemDetails { Status = StatusCodes.Status401Unauthorized, Title = "Unauthorized", Detail = auth.Message },
+            ForbiddenException forbidden => new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = "Forbidden", Detail = forbidden.Message },
+            ConflictException conflict => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflict", Detail = conflict.Message },
             NotFoundException notFound => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Not found", Detail = notFound.Message },
             ConcurrencyConflictException => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Concurrency conflict", Detail = "The resource was modified concurrently. Retry the request." },
             DomainException domain => new ProblemDetails { Status = StatusCodes.Status422UnprocessableEntity, Title = "Business rule violated", Detail = domain.Message },

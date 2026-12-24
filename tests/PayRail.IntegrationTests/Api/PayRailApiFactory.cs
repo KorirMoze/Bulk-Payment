@@ -1,9 +1,14 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using PayRail.Api.Contracts.Identity;
 using PayRail.Api.Middleware;
 using PayRail.Application.Abstractions.Persistence;
+using PayRail.Domain.Enums;
 using PayRail.Domain.ValueObjects;
+using PayRail.Infrastructure.Identity;
 using PayRail.Infrastructure.Factories;
 using PayRail.IntegrationTests.Infrastructure;
 using PayRail.Worker;
@@ -19,6 +24,7 @@ public sealed class PayRailApiFactory(string db, string redis, string rabbit) : 
     public const string TenantAKey = "tenant-a-key";
     public const string TenantBKey = "tenant-b-key";
     public const string WebhookSecret = "whsec_test_secret";
+    public const string UserPassword = "correct horse battery staple";
 
     public static readonly Guid TenantA = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     public static readonly Guid TenantB = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
@@ -82,6 +88,27 @@ public sealed class PayRailApiFactory(string db, string redis, string rabbit) : 
         scope.ServiceProvider.GetRequiredService<IFundingAccountRepository>().Add(new FundingAccountFactory().Open(accountId, tenantId, new Money(balance, currency)));
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestContext.Current.CancellationToken);
         return accountId;
+    }
+
+    /// <summary>Adds a person who can sign in with <see cref="UserPassword"/>. Returns the user id.</summary>
+    public async Task<Guid> SeedUserAsync(Guid tenantId, string email, params UserRole[] roles)
+    {
+        await using var scope = Services.CreateTenantScope(tenantId);
+        var user = new UserFactory().CreatePerson(tenantId, email, email.Split('@')[0], roles, new Pbkdf2PasswordHasher().Hash(UserPassword), DateTime.UtcNow);
+        scope.ServiceProvider.GetRequiredService<IUserRepository>().Add(user);
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(TestContext.Current.CancellationToken);
+        return user.Id;
+    }
+
+    /// <summary>Signs in and returns a client that sends the bearer token.</summary>
+    public async Task<HttpClient> SignedInClientAsync(string email, string password = UserPassword)
+    {
+        var client = CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password }, TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        var signedIn = await response.Content.ReadFromJsonAsync<SignInResponse>(TestContext.Current.CancellationToken);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signedIn!.AccessToken);
+        return client;
     }
 
     protected override void Dispose(bool disposing)

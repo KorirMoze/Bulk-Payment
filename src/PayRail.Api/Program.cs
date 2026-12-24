@@ -18,7 +18,7 @@ try
     builder.Services
         .AddPayRailRequestHandlers()                     // use cases: create batch, webhook, queries
         .AddPayRailDataStores(builder.Configuration)     // PostgreSQL + uploaded files
-        .AddPayRailApi(builder.Configuration);           // HTTP, Swagger, idempotency (Redis), health checks
+        .AddPayRailApi(builder.Configuration, builder.Environment); // HTTP, Swagger, sign-in, idempotency (Redis), health checks
 
     var app = builder.Build();
 

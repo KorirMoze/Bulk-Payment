@@ -16,7 +16,8 @@ namespace PayRail.Api.OpenApi;
 /// </para>
 /// <para>
 /// These only document responses. The codes themselves come from the shared exception handler and middleware:
-/// 400 validation, 401 missing API key or bad webhook signature, 404 not in this tenant, 409 conflict, 422 domain rule.
+/// 400 validation, 401 missing credentials or bad webhook signature, 403 the caller's roles do not allow it, 404 not in
+/// this tenant, 409 conflict, 422 domain rule.
 /// An action with any <c>[ProducesResponseType]</c> or <c>[Produces]</c> of its own ignores these conventions.
 /// </para>
 /// </summary>
@@ -30,6 +31,7 @@ public static class PayRailApiConventions
     [ApiConventionNameMatch(ApiConventionNameMatchBehavior.Prefix)]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, Json)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, Problem)]
     public static void Get(
         [ApiConventionNameMatch(ApiConventionNameMatchBehavior.Suffix), ApiConventionTypeMatch(ApiConventionTypeMatchBehavior.Any)] Guid id,
@@ -42,6 +44,7 @@ public static class PayRailApiConventions
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, Json)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status400BadRequest, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     public static void Get(
         [ApiConventionNameMatch(ApiConventionNameMatchBehavior.Exact), ApiConventionTypeMatch(ApiConventionTypeMatchBehavior.Any)] object request,
         params object[] rest)
@@ -53,6 +56,7 @@ public static class PayRailApiConventions
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, Json)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status400BadRequest, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, Problem)]
     public static void List(
         [ApiConventionNameMatch(ApiConventionNameMatchBehavior.Suffix), ApiConventionTypeMatch(ApiConventionTypeMatchBehavior.Any)] Guid id,
@@ -65,6 +69,7 @@ public static class PayRailApiConventions
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, Json)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status400BadRequest, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     public static void List(
         [ApiConventionNameMatch(ApiConventionNameMatchBehavior.Exact), ApiConventionTypeMatch(ApiConventionTypeMatchBehavior.Any)] object request,
         params object[] rest)
@@ -75,6 +80,7 @@ public static class PayRailApiConventions
     [ApiConventionNameMatch(ApiConventionNameMatchBehavior.Prefix)]
     [ProducesResponseType(typeof(void), StatusCodes.Status200OK, Json)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     public static void List(params object[] rest)
     {
     }
@@ -87,6 +93,7 @@ public static class PayRailApiConventions
     [ProducesResponseType(typeof(PayoutBatchAcceptedResponse), StatusCodes.Status202Accepted, Json)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status400BadRequest, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity, Problem)]
@@ -99,6 +106,7 @@ public static class PayRailApiConventions
     [ProducesResponseType(typeof(PayoutBatchAcceptedResponse), StatusCodes.Status202Accepted, Json)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status400BadRequest, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity, Problem)]
@@ -111,6 +119,7 @@ public static class PayRailApiConventions
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, Csv)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status400BadRequest, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized, Problem)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden, Problem)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound, Problem)]
     public static void Export(params object[] rest)
     {
