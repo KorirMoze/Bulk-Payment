@@ -2,10 +2,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PayRail.Application.Abstractions.Factories;
+using PayRail.Application.Abstractions.Identity;
 using PayRail.Application.Abstractions.Messaging;
 using PayRail.Application.Abstractions.Providers;
 using PayRail.Application.Abstractions.Storage;
 using PayRail.Infrastructure.Factories;
+using PayRail.Infrastructure.Identity;
 using PayRail.Infrastructure.Messaging;
 using PayRail.Infrastructure.Messaging.AzureServiceBus;
 using PayRail.Infrastructure.Messaging.RabbitMq;
@@ -55,6 +57,20 @@ public static class DependencyInjection
         services.TryAddSingleton<ILedgerEntryFactory, LedgerEntryFactory>();
         services.TryAddSingleton<IPayoutBatchStatusChangeFactory, PayoutBatchStatusChangeFactory>();
         services.TryAddSingleton<IBulkImportChunkFactory, BulkImportChunkFactory>();
+        services.TryAddSingleton<IUserFactory, UserFactory>();
+        services.TryAddSingleton<IApiKeyFactory, ApiKeyFactory>();
+        services.TryAddSingleton<IAuditLogFactory, AuditLogFactory>();
+        return services;
+    }
+
+    /// <summary>
+    /// API only: password hashing and the cached credential lookup the edge uses to find who is calling (§11.6.2).
+    /// </summary>
+    public static IServiceCollection AddPayRailIdentity(this IServiceCollection services)
+    {
+        services.AddMemoryCache();
+        services.TryAddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.TryAddSingleton<IPrincipalLookup, PrincipalLookup>();
         return services;
     }
 

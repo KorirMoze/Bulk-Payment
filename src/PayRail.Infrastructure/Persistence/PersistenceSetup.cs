@@ -61,6 +61,9 @@ public static class PersistenceSetup
         services.AddScoped<IBulkImportChunkRepository, BulkImportChunkRepository>();
         services.AddScoped<ILedgerEntryRepository, LedgerEntryRepository>();
         services.AddScoped<IPayoutBatchStatusChangeRepository, PayoutBatchStatusChangeRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IOutbox, EfOutbox>();
         services.AddScoped<Application.Queries.IPayoutReadRepository, PayoutReadRepository>();
         services.AddScoped<IInbox, EfInbox>();

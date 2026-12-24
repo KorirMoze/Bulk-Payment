@@ -16,7 +16,7 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219035550_AddPayoutBatchListIndex";
+    public override string LastMigrationId => "20261223083350_AddUsersApiKeysAndAuditLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,146 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("PayRail.Domain.Entities.ApiKey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("CreatedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_user_id");
+
+                b.Property<DateTime>("CreatedOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_on_utc");
+
+                b.Property<string>("KeyPrefix")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("key_prefix");
+
+                b.Property<string>("KeySha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("key_sha256")
+                    .IsFixedLength();
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<DateTime?>("RevokedOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_on_utc");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_api_keys");
+
+                b.HasIndex("KeySha256")
+                    .IsUnique()
+                    .HasDatabaseName("ix_api_keys_key_sha256");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_api_keys_user_id");
+
+                b.HasIndex("TenantId", "CreatedOnUtc")
+                    .HasDatabaseName("ix_api_keys_tenant_id_created_on_utc");
+
+                b.ToTable("api_keys");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
+            });
+
+        modelBuilder.Entity("PayRail.Domain.Entities.AuditLogEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("action");
+
+                b.Property<Guid?>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<string>("ActorName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("actor_name");
+
+                b.Property<string>("After")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("after");
+
+                b.Property<string>("Before")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("before");
+
+                b.Property<string>("IpAddress")
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("ip_address");
+
+                b.Property<DateTime>("OccurredOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_on_utc");
+
+                b.Property<string>("TargetId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("target_id");
+
+                b.Property<string>("TargetType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("target_type");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_audit_log");
+
+                b.HasIndex("TenantId", "OccurredOnUtc")
+                    .HasDatabaseName("ix_audit_log_tenant_id_occurred_on_utc");
+
+                b.HasIndex("TenantId", "TargetType", "TargetId")
+                    .HasDatabaseName("ix_audit_log_tenant_id_target_type_target_id");
+
+                b.ToTable("audit_log");
+
+                b
+                    .HasAnnotation("PayRail:AppendOnly", true)
+                    .HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
+            });
 
         modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
             {
@@ -446,6 +586,83 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
             });
 
+        modelBuilder.Entity("PayRail.Domain.Entities.User", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<bool>("Active")
+                    .HasColumnType("boolean")
+                    .HasColumnName("active");
+
+                b.Property<DateTime>("CreatedOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_on_utc");
+
+                b.Property<string>("DisplayName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("display_name");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("email");
+
+                b.Property<int>("FailedSignInCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_sign_in_count");
+
+                b.Property<bool>("IsServiceAccount")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_service_account");
+
+                b.Property<DateTime?>("LastSignInOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_sign_in_on_utc");
+
+                b.Property<DateTime?>("LockedUntilUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("locked_until_utc");
+
+                b.Property<string>("PasswordHash")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("password_hash");
+
+                b.PrimitiveCollection<string[]>("Roles")
+                    .IsRequired()
+                    .HasColumnType("text[]")
+                    .HasColumnName("roles");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_users");
+
+                b.HasIndex("Email")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_email")
+                    .HasFilter("email IS NOT NULL");
+
+                b.HasIndex("TenantId", "DisplayName")
+                    .HasDatabaseName("ix_users_tenant_id_display_name");
+
+                b.ToTable("users");
+
+                b.HasAnnotation("PayRail:RowLevelSecurity", "tenant_id");
+            });
+
         modelBuilder.Entity("PayRail.Infrastructure.Persistence.Outbox.InboxMessage", b =>
             {
                 b.Property<Guid>("MessageId")
@@ -527,6 +744,16 @@ partial class PayRailDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_outbox_messages_tenant_id");
 
                 b.ToTable("outbox_messages");
+            });
+
+        modelBuilder.Entity("PayRail.Domain.Entities.ApiKey", b =>
+            {
+                b.HasOne("PayRail.Domain.Entities.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_api_keys_users_user_id");
             });
 
         modelBuilder.Entity("PayRail.Domain.Entities.BulkImportChunk", b =>
