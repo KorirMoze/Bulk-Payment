@@ -1,10 +1,12 @@
 using Microsoft.Extensions.Logging;
 using PayRail.Application.Abstractions.Factories;
 using PayRail.Application.Abstractions.Handlers;
+using PayRail.Application.Abstractions.Identity;
 using PayRail.Application.Abstractions.Persistence;
 using PayRail.Application.Abstractions.Storage;
 using PayRail.Application.Abstractions.Tenancy;
 using PayRail.Application.Common;
+using PayRail.Application.Identity;
 using PayRail.Application.Ingestion;
 using PayRail.Domain.Common;
 using PayRail.Domain.Entities;
@@ -30,6 +32,7 @@ public sealed record CreatePayoutBatchResult(Guid BatchId, BatchStatus Status, D
 
 public sealed class CreatePayoutBatchHandler(
     ITenantContext tenant,
+    IPermissionChecker permissions,
     IFundingAccountRepository accounts,
     IPayoutBatchRepository batches,
     IPayoutBatchFactory batchFactory,
@@ -46,6 +49,8 @@ public sealed class CreatePayoutBatchHandler(
         {
             throw new InvalidOperationException("Creating a batch requires a tenant scope.");
         }
+
+        permissions.Demand(Permission.CreateBatches);
 
         Validate(command);
         var batchId = DeterministicId.Create($"{tenant.TenantId:D}:batch:{command.IdempotencyKey}");

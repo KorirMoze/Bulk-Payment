@@ -55,3 +55,60 @@ public sealed class RequestValidationException : Exception
 
     public IReadOnlyDictionary<string, string[]> Errors { get; }
 }
+
+/// <summary>Missing or wrong credentials. Mapped to 401. The message never says which part was wrong.</summary>
+public sealed class AuthenticationFailedException : Exception
+{
+    public AuthenticationFailedException(string message)
+        : base(message)
+    {
+    }
+
+    public AuthenticationFailedException()
+        : base("Authentication failed.")
+    {
+    }
+
+    public AuthenticationFailedException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>The caller is known but their roles do not allow the action. Mapped to 403.</summary>
+public sealed class ForbiddenException : Exception
+{
+    public ForbiddenException(string message)
+        : base(message)
+    {
+    }
+
+    public ForbiddenException()
+        : base("Forbidden.")
+    {
+    }
+
+    public ForbiddenException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
+
+/// <summary>The request clashes with existing state, e.g. an email already in use. Mapped to 409.</summary>
+public sealed class ConflictException : Exception
+{
+    public ConflictException(string message)
+        : base(message)
+    {
+    }
+
+    public ConflictException()
+        : base("Conflict.")
+    {
+    }
+
+    public ConflictException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}
