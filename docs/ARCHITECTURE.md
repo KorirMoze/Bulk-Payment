@@ -14,6 +14,9 @@
 | 2026-12-15 | **Controllers instead of Minimal APIs** at the HTTP edge. | Team preference. AGENTS.md §7.1 updated. Same routes, DTOs, guards and ProblemDetails. |
 | 2026-12-15 | **Separate `PayRail.Worker` process** for all background work. | The API is web-only. Each can be scaled and deployed on its own. |
 | 2026-12-19 | **Nuxt web app** in `web/`, talking to the API through its own server. | The tenant API key stays on the Nuxt server and never reaches the browser. |
+| 2026-12-23 | **Users, roles and audit log (§11.6.2) before maker-checker.** | Maker-checker needs to know who uploaded and who approves; an API key only identified a tenant. |
+| 2026-12-23 | **Local accounts with PayRail-issued JWTs** (`TODO(decision)`). | PBKDF2-SHA256 passwords, 1 h tokens, no refresh yet. An external OIDC provider (Entra ID, Auth0, Keycloak) can replace sign-in later without touching handlers. |
+| 2026-12-23 | **API keys act as service accounts** with roles. | Keys an admin issues live in `api_keys` (hash only); configured `Tenancy:ApiKeys` stay for bootstrap and tests. Keys may not hold Approver or Admin (`TODO(decision)`). |
 
 ## 2. Domain model
 
@@ -21,8 +24,8 @@
 
 | Folder | Contains |
 | :--- | :--- |
-| `Entities/` | `FundingAccount`, `PayoutBatch`, `PayoutItem`, `LedgerEntry`, `BulkImportChunk` (each maps to one table) |
-| `Enums/` | `BatchStatus`, `PayoutStatus`, `LedgerEntryType` |
+| `Entities/` | `FundingAccount`, `PayoutBatch`, `PayoutItem`, `LedgerEntry`, `BulkImportChunk`, `PayoutBatchStatusChange`, `User`, `ApiKey`, `AuditLogEntry` (each maps to one table) |
+| `Enums/` | `BatchStatus`, `PayoutStatus`, `LedgerEntryType`, `UserRole` |
 | `Extensions/` | `BatchStatusExtensions`, `PayoutStatusExtensions` (`IsTerminal()`) |
 | `ValueObjects/` | `Money` |
 | `Exceptions/` | `DomainException` |
@@ -38,6 +41,8 @@ no DI. The diagram below shows each entity's operations; the code lives in these
 | `FundingAccountService` | `ReserveFunds`, `SettleReservedFunds`, `ReleaseReservedFunds`, `CanReserve` | Positive amount, same currency, no balance below zero |
 | `PayoutItemStateService` | `MarkProcessing`, `MarkSucceeded`, `MarkFailed`, `AttachProviderReference` | Allowed transitions; nothing leaves `Succeeded`/`Failed` |
 | `PayoutBatchStateService` | `StartIngestion`, `CompleteIngestion`, `Finalize` | Allowed transitions; finalize only when every item is done |
+| `UserStateService` | `AssignRoles`, `Deactivate`, `Reactivate`, `CanSignIn`, `RecordFailedSignIn`, `RecordSuccessfulSignIn`, `SetPasswordHash` | At least one role; five wrong passwords lock the account for 15 minutes; service accounts never sign in |
+| `ApiKeyStateService` | `Revoke`, `IsActive` | A key is revoked once and never comes back |
 
 ```csharp
 PayoutItemStateService.MarkFailed(item, e.FailureCode, e.FailureReason, now);
@@ -53,6 +58,10 @@ FundingAccountService.ReleaseReservedFunds(account, item.Amount);
 | `IPayoutItemFactory` | `PayoutItemFactory` | `CreatePending`, `CreateRejected` |
 | `ILedgerEntryFactory` | `LedgerEntryFactory` | `Record` (copies the balances after the change) |
 | `IBulkImportChunkFactory` | `BulkImportChunkFactory` | `Create` |
+| `IPayoutBatchStatusChangeFactory` | `PayoutBatchStatusChangeFactory` | `Record` |
+| `IUserFactory` | `UserFactory` | `CreatePerson` (normalized email), `CreateServiceAccount` |
+| `IApiKeyFactory` | `ApiKeyFactory` | `Issue` (hash and prefix only) |
+| `IAuditLogFactory` | `AuditLogFactory` | `Record` (before/after snapshots as JSON) |
 
 The factories check the creation rules and compute the deterministic ids (§5.2). `PayRail.Domain` grants
 `InternalsVisibleTo` only to `PayRail.Infrastructure` (and its own tests), so nothing else can build an entity and skip
@@ -152,12 +161,15 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
 | `bulk_import_chunks` | `id` | `UNIQUE (tenant_id, batch_id, chunk_index)` | none | yes |
 | `ledger_entries` | `id` | append-only trigger (UPDATE/DELETE/TRUNCATE rejected); `(tenant_id, account_id, occurred_on_utc)`; `(payout_item_id)` | none | yes |
 | `payout_batch_status_changes` | `id` (UUIDv7) | append-only trigger; `(tenant_id, batch_id, occurred_on_utc)`; FK `batch_id` | none (committed with its transition) | yes |
+| `users` | `id` (UUIDv7) | `UNIQUE (email) WHERE email IS NOT NULL` (across tenants: sign-in finds the person before the tenant is known); `(tenant_id, display_name)`; `roles text[]` | `xmin` | yes |
+| `api_keys` | `id` (UUIDv7) | `UNIQUE (key_sha256)`; `(tenant_id, created_on_utc)`; FK `user_id` → `users` (the service account) | `xmin` | yes |
+| `audit_log` | `id` (UUIDv7) | append-only trigger; `(tenant_id, occurred_on_utc)`; `(tenant_id, target_type, target_id)`; `before`/`after` `jsonb` | none (committed with its action) | yes |
 | `outbox_messages` | `id` (= `EventId`) | partial `(occurred_on_utc) WHERE processed_on_utc IS NULL`; `tenant_id` column | `FOR UPDATE SKIP LOCKED` | no (system) |
 | `inbox_messages` | `(message_id, consumer_name)` | `tenant_id` column | none | no (system) |
 
 ### Multi-tenancy (defense in depth)
 
-1. **`ITenantContext`** (scoped). Set from the API key at the edge, from `TenantId` on consumed events, or
+1. **`ITenantContext`** (scoped). Set from the caller's credentials at the edge (bearer token or API key, §8), from `TenantId` on consumed events, or
    switched to *system scope* by trusted background workers (outbox dispatcher, finalizer, reconciliation).
 2. **EF Core global query filters** on every tenant-owned entity: `IsSystem || TenantId == current`.
 3. **PostgreSQL RLS** (`ENABLE` + `FORCE`) on every tenant-owned table:
@@ -167,8 +179,8 @@ Mappings: `src/PayRail.Infrastructure/Persistence/Configurations/`. Names are `s
 4. **The app must connect as a non-superuser role** (`payrail_app`, `NOSUPERUSER NOBYPASSRLS`). Superusers bypass
    RLS. Grants are not part of the migrations: `deploy/postgres/init/01-app-role.sql` creates the role and sets
    `ALTER DEFAULT PRIVILEGES … GRANT SELECT, INSERT, UPDATE ON TABLES TO payrail_app`, so every table the owner
-   creates is reachable without `DELETE`/`TRUNCATE`. `ledger_entries` and `payout_batch_status_changes` are kept
-   append-only by their triggers, which apply to every role, including the owner.
+   creates is reachable without `DELETE`/`TRUNCATE`. `ledger_entries`, `payout_batch_status_changes` and `audit_log`
+   are kept append-only by their triggers, which apply to every role, including the owner.
 5. Unique indexes lead with `tenant_id`, except those keyed by globally unique ids (primary keys, inbox).
 
 ### Schema guards declared in the EF Core model
@@ -380,23 +392,71 @@ Controllers live in `PayRail.Api/Controllers/`:
 * `AccountsController`
 * `OpsController`
 * `ProviderWebhooksController`
+* `AuthController` (sign-in, `me`), `UsersController`, `ApiKeysController`
 
 Each takes its handlers by constructor injection. Each action does three things: map the request DTO, call the handler, map the response.
 
+### Users, roles and sign-in (§11.6.2)
+
+**Who is calling** is decided in one place, `TenantResolutionMiddleware`, which sets `ITenantContext` and
+`ICurrentUser` for the request:
+
+| Request | Credential | Scope |
+| :--- | :--- | :--- |
+| `POST /api/v1/webhooks/...` | HMAC signature | system, no user |
+| `POST /api/v1/auth/login` | email + password in the body | system, no user. `SignInHandler` refuses any other scope. |
+| `X-Api-Key` header | a configured key (`Tenancy:ApiKeys`, default roles Uploader + Viewer) or one issued through `/api-keys` | the key's tenant; its service account's roles |
+| `Authorization: Bearer` | JWT (HS256) validated by `UseAuthentication` | the token's tenant; **current** roles loaded from `users` |
+
+The token carries only `sub` (user) and `tid` (tenant). `IPrincipalLookup` reloads the user's roles and
+active flag on each request, cached for 30 s, so a role change or deactivation applies within 30 s on every API
+instance, and at once on the instance that made it. Revoked keys work the same way.
+
+**What they may do** is checked in handlers, not only on endpoints: each handler calls
+`IPermissionChecker.Demand(Permission.X)` first. Roles map to permissions in one table, `RolePermissions`:
+
+| Role | Permissions |
+| :--- | :--- |
+| Uploader | ViewPayouts, CreateBatches |
+| Approver | ViewPayouts, ApproveBatches |
+| Compliance | ViewPayouts, ReviewScreening |
+| Viewer | ViewPayouts |
+| Admin | ViewPayouts, ManageUsers, ManageApiKeys (not CreateBatches or ApproveBatches, so an admin alone cannot bypass maker-checker) |
+
+**Sign-in rules:** emails are unique across tenants and stored lower-case. Every failure returns the same message, and
+an unknown email still costs one hash check, so responses don't reveal which accounts exist. Five wrong passwords
+lock the account for 15 minutes. Sign-in is also limited to 10 attempts per minute per client IP. The API trusts
+`X-Forwarded-For` only from loopback proxies by default (the Nuxt server), so the limit and the audit log see the
+person and not the web server. Passwords are PBKDF2-SHA256 with 600,000 iterations. Older, weaker hashes still verify
+and are replaced at the next sign-in.
+
+**Secrets:** `Auth:Jwt:SigningKey` (32+ bytes) comes from user-secrets or a vault. Without it, Development and
+Testing use a random key per process, and other environments refuse to start.
+
+**Audit log:** admin actions (`user.created`, `user.roles_changed`, `user.deactivated`, `user.reactivated`,
+`api_key.created`, `api_key.revoked`), password changes, sign-ins, failed sign-ins and lockouts are written to
+`audit_log` through `IAuditTrail`, in the same transaction as the change. Snapshots hold names and roles, never
+passwords or keys.
+
 | Method & path | Auth | Idempotency | Handler | Success |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST /payout-batches` (JSON rows, ≤ 10,000) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
-| `POST /payout-batches/upload` (multipart CSV, ≤ 200 MB) | API key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
-| `GET /payout-batches?sourceAccountId=&status=&pageToken=&take=` | API key | – | `ListPayoutBatchesHandler` | newest first, opaque page token (≤ 100 per page), item counts + ingestion progress |
-| `GET /payout-batches/template` | API key | – | – | CSV: canonical header + one example row |
-| `GET /payout-batches/{id}` | API key | – | `GetPayoutBatchHandler` | batch, item counts and amounts by status, chunks and rows imported |
-| `GET /payout-batches/{id}/items?status=&afterLine=&take=` | API key | – | `ListPayoutItemsHandler` | keyset page, masked recipients |
-| `GET /payout-batches/{id}/items/export?status=` | API key | – | `ExportPayoutItemsHandler` | streamed CSV, masked recipients, formula-safe cells |
-| `GET /payout-batches/{id}/status-history` | API key | – | `GetPayoutBatchStatusHistoryHandler` | status timeline, oldest first |
-| `GET /payout-batches/{id}/ledger-summary` | API key | – | `GetPayoutBatchLedgerSummaryHandler` | holds / settlements / compensations; `reserved == inFlight` check |
-| `GET /accounts` | API key | – | `ListFundingAccountsHandler` | the tenant's accounts and balances |
-| `GET /accounts/{id}` | API key | – | `GetFundingAccountHandler` | balances |
-| `GET /ops/summary?from=&to=` | API key | – | `GetOpsSummaryHandler` | per currency: paid out and released (ledger), failed (items) in the period; processing and balances now |
+| `POST /payout-batches` (JSON rows, ≤ 10,000) | token or key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
+| `POST /payout-batches/upload` (multipart CSV, ≤ 200 MB) | token or key | required | `CreatePayoutBatchHandler` | `202` + `Location` |
+| `GET /payout-batches?sourceAccountId=&status=&pageToken=&take=` | token or key | – | `ListPayoutBatchesHandler` | newest first, opaque page token (≤ 100 per page), item counts + ingestion progress |
+| `GET /payout-batches/template` | token or key | – | – | CSV: canonical header + one example row |
+| `GET /payout-batches/{id}` | token or key | – | `GetPayoutBatchHandler` | batch, item counts and amounts by status, chunks and rows imported |
+| `GET /payout-batches/{id}/items?status=&afterLine=&take=` | token or key | – | `ListPayoutItemsHandler` | keyset page, masked recipients |
+| `GET /payout-batches/{id}/items/export?status=` | token or key | – | `ExportPayoutItemsHandler` | streamed CSV, masked recipients, formula-safe cells |
+| `GET /payout-batches/{id}/status-history` | token or key | – | `GetPayoutBatchStatusHistoryHandler` | status timeline, oldest first |
+| `GET /payout-batches/{id}/ledger-summary` | token or key | – | `GetPayoutBatchLedgerSummaryHandler` | holds / settlements / compensations; `reserved == inFlight` check |
+| `GET /accounts` | token or key | – | `ListFundingAccountsHandler` | the tenant's accounts and balances |
+| `GET /accounts/{id}` | token or key | – | `GetFundingAccountHandler` | balances |
+| `GET /ops/summary?from=&to=` | token or key | – | `GetOpsSummaryHandler` | per currency: paid out and released (ledger), failed (items) in the period; processing and balances now |
+| `POST /auth/login` | none (rate-limited, 10/min per IP) | – | `SignInHandler` | `200 {accessToken, expiresOnUtc, user}` |
+| `GET /me` | token or key | – | `GetCurrentUserHandler` | tenant, user, roles, permissions |
+| `POST /me/password` | token | – | `ChangePasswordHandler` | `200` user |
+| `GET /users`, `POST /users`, `PUT /users/{id}/roles`, `POST /users/{id}/deactivate`, `POST /users/{id}/reactivate` | token or key, ManageUsers | – | `ListUsersHandler`, `CreateUserHandler`, `UpdateUserRolesHandler`, `SetUserActiveHandler` | audited |
+| `GET /api-keys`, `POST /api-keys`, `POST /api-keys/{id}/revoke` | token or key, ManageApiKeys | – | `ListApiKeysHandler`, `CreateApiKeyHandler`, `RevokeApiKeyHandler` | the key is in the `201` body only; audited |
 | `POST /webhooks/providers/{providerCode}` | HMAC signature | inbox (provider event id) | `ProviderWebhookHandler` | `200 {outcome}` |
 | `GET /health/live`, `GET /health/ready` | – | – | health checks (PostgreSQL) | `200` |
 | `GET /openapi/v1.json`, `GET /swagger` | – | – | OpenAPI document + Swagger UI | Development, or `OpenApi:Enabled=true` |
@@ -408,8 +468,8 @@ it. Two transformers in `PayRail.Api/OpenApi/` describe what the edge middleware
 cannot express:
 
 * **`ApiKeySecurityTransformer`:**
-  * declares the `ApiKey` scheme (`X-Api-Key`), which Swagger UI exposes as **Authorize**;
-  * requires it on every tenant endpoint, but not on provider webhooks, which use HMAC.
+  * declares the `Bearer` (JWT) and `ApiKey` (`X-Api-Key`) schemes, which Swagger UI exposes as **Authorize**;
+  * accepts either on every tenant endpoint, but adds neither to sign-in or to provider webhooks, which use HMAC.
 * **`EdgeHeadersOperationTransformer`** adds header parameters:
   * `Idempotency-Key` (required) on `[RequireIdempotencyKey]` actions;
   * `X-Signature` on `[RequireWebhookSignature]` actions;
@@ -474,18 +534,22 @@ the idempotency edge, health checks, request logging and ASP.NET Core telemetry.
 
 ### Pipeline order
 
-`UseExceptionHandler` → `CorrelationIdMiddleware` (reads `X-Correlation-Id` or generates a v7 GUID, echoes it,
-log scope, trace tag) → `TenantResolutionMiddleware` (`X-Api-Key`, matched by SHA-256 hash → `ITenantContext`;
-webhooks get system scope) → routing → `WebhookSignatureMiddleware` → `IdempotencyMiddleware` → endpoint.
+`UseForwardedHeaders` (client IP from a trusted proxy) → `UseExceptionHandler` → `CorrelationIdMiddleware` (reads
+`X-Correlation-Id` or generates a v7 GUID, echoes it, log scope, trace tag) → `UseAuthentication` (validates a bearer
+token) → `TenantResolutionMiddleware` (token or `X-Api-Key` → `ITenantContext` + `ICurrentUser`; webhooks and sign-in
+get system scope) → routing → rate limiter (sign-in) → `WebhookSignatureMiddleware` → `IdempotencyMiddleware` →
+endpoint.
 
 ### ProblemDetails (RFC 9457)
 
 | Status | Cause |
 | :--- | :--- |
 | 400 | `RequestValidationException` (field errors), `InvalidPayoutFileException`, missing `Idempotency-Key` |
-| 401 | missing/unknown API key, invalid webhook signature |
+| 401 | missing, unknown or expired credentials; failed sign-in (`AuthenticationFailedException`); invalid webhook signature |
+| 403 | `ForbiddenException`: the caller's roles don't allow it (only for resources in their own tenant) |
 | 404 | `NotFoundException`: missing aggregate **or another tenant's aggregate** (never 403) |
-| 409 | `ConcurrencyConflictException`; idempotency key in progress |
+| 409 | `ConcurrencyConflictException`; `ConflictException` (email in use); idempotency key in progress |
+| 429 | too many sign-in attempts from one IP |
 | 422 | `DomainException`; idempotency key reused with a different payload |
 | 503 | idempotency store unavailable (fail closed) |
 
@@ -690,10 +754,11 @@ section name, a set of related request/response DTOs.
 
 ## 11. Web app (`web/`)
 
-A Nuxt 4 app (Vue 3, Tailwind v4) with three screens, built from the Stitch designs:
+A Nuxt 4 app (Vue 3, Tailwind v4) with these screens, built from the Stitch designs:
 
 | Page | Route | Reads |
 | :--- | :--- | :--- |
+| Sign in | `/login` | posts `/api/auth/login`. Every other page sends people here first (`app/middleware/auth.global.ts`). |
 | Payouts overview | `/` | `ops/summary` (current month in EAT), `accounts`, `payout-batches?take=10`, plus the selected batch and its ledger summary |
 | New batch | `/batches/new` | `accounts`, `payout-batches/template`; posts `payout-batches/upload` |
 | Batch detail | `/batches/{id}` | the batch, `items`, `status-history`, `ledger-summary`, `items/export`. Polls every 4 s until the batch is terminal. |
@@ -702,7 +767,7 @@ A Nuxt 4 app (Vue 3, Tailwind v4) with three screens, built from the Stitch desi
 
 ```text
  browser ──► Nuxt server  /api/payrail/<path> ──► PayRail.Api  /api/v1/<path>
-             (adds X-Api-Key from runtime config)
+             (adds the person's bearer token from the encrypted session cookie)
 ```
 
 `web/server/api/payrail/[...path].ts` is a small proxy (backend-for-frontend):
@@ -711,19 +776,26 @@ A Nuxt 4 app (Vue 3, Tailwind v4) with three screens, built from the Stitch desi
   a `404`.
 * **Headers.** It copies only `Accept`, `Content-Type`, `Content-Length`, `Idempotency-Key` and `X-Correlation-Id`.
   Browser cookies and other headers never reach the API.
-* **Key.** It adds `X-Api-Key` from `NUXT_PAYRAIL_API_KEY`. If the key isn't set it returns `500` instead of calling
-  the API without one.
+* **Token.** It adds `Authorization: Bearer` from the signed-in session, plus `X-Forwarded-For` with the browser's
+  IP. No session means `401` without calling the API. If the API answers `401` (user deactivated, token expired),
+  the session is cleared so the app sends the person to sign in.
 * **Uploads** are streamed, not buffered.
 
 The upload page makes a new `Idempotency-Key` for each chosen file, so a double click or a retry replays the first
 `202` instead of creating a second batch.
 
-**Not done yet (`TODO(decision)`):** there is no user sign-in. Anyone who can open the Nuxt app acts as the tenant
-whose key it holds, so run it on localhost only until users and roles (§11.6.2) are built.
+### Sign-in and the session
+
+`web/server/api/auth/` signs people in against `POST /api/v1/auth/login`, then reads `GET /api/v1/me`. The access
+token is kept in an encrypted, httpOnly, `SameSite=Lax` cookie (`payrail_session`, h3 `useSession`, key
+`NUXT_SESSION_PASSWORD`), so page JavaScript never sees it. The browser only gets the person's name, roles and
+permissions, which the UI uses to hide actions (for example **Upload CSV** for people without CreateBatches). The API
+still checks every call. Tokens last an hour; after that the person signs in again (no refresh tokens yet).
 
 ### What the screens leave out for now
 
 * Validate and Review & Approve steps: they need dry-run preview and maker-checker (§11.2).
+* User and API key administration screens: the endpoints exist, but the proxy doesn't forward them yet (slice 4).
 * Account names: accounts have no display name yet, so the UI shows currency and a short id.
 * Channel: payout items don't record a channel yet.
 * Rows that couldn't be read are stored with amount 0, so the UI shows "—" for their amount.

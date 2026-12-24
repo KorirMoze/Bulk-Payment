@@ -46,11 +46,29 @@ user-secrets, so the connection strings above serve both. Uploaded files go to `
 both processes read. With containers: `docker compose --profile app up -d` starts `api` and `worker`, and
 `--scale worker=3` runs more workers.
 
-Development config seeds tenant `11111111-…` (API key `dev-tenant-key`) with account
-`22222222-2222-2222-2222-222222222222` holding KES 5,000,000.
+Development config seeds tenant `11111111-…` (API key `dev-tenant-key`, roles Admin + Uploader + Viewer) with account
+`22222222-2222-2222-2222-222222222222` holding KES 5,000,000, and four people to sign in as:
 
-Swagger UI is at <http://localhost:5080/swagger> (OpenAPI document: `/openapi/v1.json`). Click **Authorize** and enter
-`dev-tenant-key`. Batch creation also asks for an `Idempotency-Key`: use any new value per batch, and reuse it to see
+| Email | Roles |
+| :--- | :--- |
+| `admin@payrail.local` | Admin, Viewer |
+| `uploader@payrail.local` | Uploader |
+| `approver1@payrail.local`, `approver2@payrail.local` | Approver |
+
+They share one password, which is a secret and lives in user-secrets. Set it once (12+ characters), with a stable
+token signing key so sign-ins survive an API restart:
+
+```bash
+dotnet user-secrets set "DevSeed:UserPassword" "<choose-one>" --project src/PayRail.Api
+dotnet user-secrets set "Auth:Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/PayRail.Api
+dotnet user-secrets list --project src/PayRail.Api     # to look the password up later
+```
+
+Without `DevSeed:UserPassword` no users are seeded (the API logs a warning).
+
+Swagger UI is at <http://localhost:5080/swagger> (OpenAPI document: `/openapi/v1.json`). Click **Authorize** and either
+enter `dev-tenant-key` as the API key, or call `POST /api/v1/auth/login` and paste the `accessToken` as the bearer
+token. Batch creation also asks for an `Idempotency-Key`: use any new value per batch, and reuse it to see
 the replay.
 
 ```bash
@@ -70,12 +88,13 @@ With the API and worker running, start the Nuxt app in a third terminal:
 
 ```bash
 cd web
-cp .env.example .env    # NUXT_PAYRAIL_API_BASE and NUXT_PAYRAIL_API_KEY (dev-tenant-key)
+cp .env.example .env    # NUXT_PAYRAIL_API_BASE, and NUXT_SESSION_PASSWORD (openssl rand -base64 32)
 npm install
 npm run dev             # http://localhost:3000
 ```
 
-The browser talks only to the Nuxt server, which adds the API key. There is no sign-in yet, so keep it on localhost.
+Sign in with one of the seeded people. The browser talks only to the Nuxt server, which keeps the access token in an
+encrypted httpOnly cookie and sends it to the API; the token never reaches page JavaScript.
 See [docs/ARCHITECTURE.md §11](docs/ARCHITECTURE.md#11-web-app-web).
 
 Logs use Serilog: a readable console in Development, JSON elsewhere. Change levels under `Serilog:MinimumLevel` in

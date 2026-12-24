@@ -487,3 +487,6 @@ dotnet test --configuration Release --no-build
 | Sanctions provider | Port only, with a stub screener in v1. Provider to be chosen. |
 | SMS provider | Africa's Talking behind `ISmsSender`. |
 | Single- vs. multi-tenant at launch | **Decided (2026-12-15): multi-tenant from v1.** `tenant_id` on every table, query filters + RLS (§11.6.1). |
+| Sign-in for people (§11.6.2) | Local accounts (PBKDF2-SHA256) with PayRail-issued 1-hour JWTs, no refresh tokens. An external OIDC provider can replace sign-in later. |
+| Roles an API key may hold | Uploader, Viewer, Compliance. Never Approver or Admin, so approvals and user management always need a person. |
+| Email uniqueness | Unique across tenants (sign-in finds the person before the tenant is known). |
